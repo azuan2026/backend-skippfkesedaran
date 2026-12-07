@@ -1,0 +1,74 @@
+# Persekitaran dev. PHP 8.4 dalam container: tak perlu pasang PHP di komputer.
+#   docker compose up -d                 → db + app (http://localhost:8000) + worker
+#   docker compose --profile storage up -d  → tambah MinIO (S3 dev, konsol http://localhost:9001)
+#   ./dc.sh php artisan migrate          → jalankan arahan artisan/composer dalam container
+x-app: &app
+  build: { context: ., target: dev }
+  image: skippf-backend-dev
+  volumes:
+    - .:/app
+    # vendor dalam named volume: elak bind mount perlahan di Windows/macOS
+    - vendor:/app/vendor
+  environment:
+    DB_HOST: db
+  depends_on:
+    db: { condition: service_healthy }
+
+services:
+  db:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_USER: skippf
+      POSTGRES_PASSWORD: skippf
+      POSTGRES_DB: skippf
+    ports: ["5432:5432"]
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./docker/init-test-db.sql:/docker-entrypoint-initdb.d/init-test-db.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U skippf"]
+      interval: 5s
+      retries: 10
+
+  app:
+    <<: *app
+    ports: ["8000:8000"]
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS http://localhost:8000/up || exit 1"]
+      interval: 15s
+      timeout: 10s
+      start_period: 60s
+      retries: 5
+
+  # Queue worker (thumbnail, emel, jana slide pada fasa akan datang)
+  worker:
+    <<: *app
+    command: ["php", "artisan", "queue:work", "--tries=3", "--sleep=3"]
+    healthcheck: { disable: true }
+    depends_on:
+      app: { condition: service_healthy }
+      db: { condition: service_healthy }
+
+  # Scheduler (semak pinjaman lewat, peringatan event pada fasa akan datang)
+  scheduler:
+    <<: *app
+    command: ["php", "artisan", "schedule:work"]
+    healthcheck: { disable: true }
+    depends_on:
+      app: { condition: service_healthy }
+      db: { condition: service_healthy }
+
+  minio:
+    image: minio/minio:latest
+    command: server /data --console-address ":9001"
+    environment:
+      MINIO_ROOT_USER: skippf
+      MINIO_ROOT_PASSWORD: skippf-minio-dev
+    ports: ["9000:9000", "9001:9001"]
+    volumes: [miniodata:/data]
+    profiles: [storage]
+
+volumes:
+  pgdata:
+  miniodata:
+  vendor:

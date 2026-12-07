@@ -1,0 +1,147 @@
+# Backend — Platform Bahan Kesedaran CPF Pahang
+
+API Laravel (PHP 8.4) untuk Platform Bahan Kesedaran. Frontend Next.js berada di repo
+[`frontend-skippfkesedaran`](https://github.com/azuan2026/frontend-skippfkesedaran) dan mem-proxy semua
+`/api/*` ke backend ini, jadi pelayar tak pernah akses backend secara terus.
+
+Status: **Fasa 0 (Asas), `v0.1`**. Rujuk PRD §10 untuk pelan berfasa.
+
+## Stack
+
+Laravel 13 · PHP 8.4 · PostgreSQL 17 · Socialite (Google) · Queue & Scheduler (driver database) ·
+Pest · Pint · Larastan · FrankenPHP (produksi)
+
+## Mula (dev)
+
+PHP tak perlu dipasang di komputer. Semua berjalan dalam Docker.
+
+```bash
+cp .env.example .env
+docker compose up -d                 # db + app (http://localhost:8000) + worker + scheduler
+./dc.sh php artisan key:generate
+./dc.sh php artisan migrate --seed   # data rujukan + pengguna dev
+```
+
+- `./dc.sh <arahan>` menjalankan arahan dalam container PHP, contohnya `./dc.sh composer require ...`.
+- MinIO (S3 dev): `docker compose --profile storage up -d`, konsol di http://localhost:9001.
+- `vendor/` disimpan dalam named volume Docker supaya laju di Windows/macOS. Dependency dipasang
+  automatik bila container `app` dimulakan.
+
+### Pengguna dev
+
+Bila `DEV_LOGIN=true` (dan `APP_ENV` bukan `production`), `POST /api/auth/dev-login` boleh login tanpa Google.
+Seeder mencipta:
+
+| Emel | Peranan |
+|---|---|
+| `superadmin.dev@moh.gov.my` | Superadmin |
+| `penyelaras.dev@moh.gov.my` | Penyelaras Kesedaran |
+| `stor.dev@moh.gov.my` | Pengurus Stor |
+| `pegawai.dev@moh.gov.my` | Pegawai |
+
+Emel `@moh.gov.my` lain yang login kali pertama akan masuk status **menunggu**.
+
+## Semakan kualiti
+
+```bash
+./dc.sh vendor/bin/pint --test       # format
+./dc.sh vendor/bin/phpstan analyse   # analisis statik (Larastan)
+./dc.sh php artisan test             # Pest (guna DB skippf_test)
+```
+
+CI (`.github/workflows/ci.yml`) menjalankan ketiga-tiga semakan ini pada setiap push.
+
+## Konfigurasi penting (`.env`)
+
+| Kunci | Maksud |
+|---|---|
+| `FRONTEND_URL` | URL frontend yang dilihat pelayar. Redirect selepas login dihantar ke sini |
+| `GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET` | OAuth client Google. Redirect URI: `{FRONTEND_URL}/api/auth/google/callback` |
+| `ALLOWED_EMAIL_DOMAIN` | Domain emel yang dibenarkan (default `moh.gov.my`) |
+| `SUPERADMIN_EMAILS` | Emel (pisah koma) yang automatik jadi superadmin aktif semasa login pertama |
+| `SESSION_LIFETIME` | Tempoh sesi tidak aktif, dalam minit (default 480 = 8 jam) |
+| `SESSION_SECURE_COOKIE` | Mesti `true` dalam produksi (HTTPS) |
+| `DEV_LOGIN` | Aktifkan login dev. Sentiasa dimatikan bila `APP_ENV=production` |
+
+## Keselamatan
+
+- Login Google dihadkan kepada domain KKM dalam **dua lapisan**: parameter `hd` semasa redirect, kemudian
+  semakan claim `hd`, `email_verified` dan domain emel di server.
+- Pengguna baharu berstatus **menunggu** dan ditolak dari semua API kecuali `/api/me` sehingga diaktifkan.
+- Nyahaktif pengguna memadam semua sesinya serta-merta (sesi disimpan dalam DB).
+- RBAC disemak di server oleh middleware `role:` untuk setiap laluan.
+- Sesi Laravel + CSRF (`X-XSRF-TOKEN`). Hanya laluan `api/auth/dev-login` dikecualikan, dan ia 404 dalam produksi.
+- Audit log tidak boleh dikemas kini atau dipadam (dikuatkuasakan pada model).
+
+## Kontrak API
+
+Semua respons JSON. Ralat: `{ "error": "<kod>", "message": "<mesej BM>" }`, atau format validasi Laravel (422).
+
+| Kod | Maksud |
+|---|---|
+| 401 | Tiada sesi |
+| 403 | Akaun belum aktif / tiada kebenaran / domain ditolak |
+| 404 | Tidak dijumpai |
+| 409 | Nama pendua |
+| 422 | Validasi gagal |
+
+### Auth
+
+| Kaedah | Laluan | Akses | Keterangan |
+|---|---|---|---|
+| GET | `/api/health` | awam | `{ ok: true }` |
+| GET | `/api/auth/google/redirect` | awam | Redirect ke Google (`hd=moh.gov.my`) |
+| GET | `/api/auth/google/callback` | awam | Redirect ke `{FRONTEND_URL}/dashboard`, `/menunggu` atau `/login?error=<kod>` |
+| POST | `/api/auth/dev-login` | dev sahaja | Body `{ email, name? }` → `{ ok, status }`. 403 jika domain ditolak atau akaun dinyahaktif |
+| POST | `/api/auth/logout` | sesi | Tamatkan sesi |
+| GET | `/api/auth/csrf-cookie` | awam | Set cookie `XSRF-TOKEN` (204) |
+
+Kod ralat login: `domain_not_allowed`, `akaun_nyahaktif`, `access_denied`, `google_gagal`, `google_tidak_dikonfigurasi`.
+
+### Pengguna semasa
+
+`GET /api/me` (sesi; termasuk akaun belum aktif)
+
+```json
+{
+  "user": {
+    "id": "01J...", "name": "...", "email": "...@moh.gov.my", "image": null,
+    "status": "menunggu | aktif | nyahaktif", "jawatan": null, "gred": null,
+    "cawangan": { "id": "...", "nama": "Cawangan Penguatkuasaan Farmasi Pahang" }
+  },
+  "roles": ["superadmin", "penyelaras", "pengurus_stor", "pegawai"]
+}
+```
+
+### Data rujukan
+
+`{jenis}` = `jenis-event` · `daerah` · `lokasi` · `kategori-bahan` · `kategori-inventori`
+
+| Kaedah | Laluan | Akses | Keterangan |
+|---|---|---|---|
+| GET | `/api/ref` | aktif | Senarai jenis rujukan |
+| GET | `/api/ref/{jenis}` | aktif | `{ data: [{ id, nama, aktif, daerahId?, alamat? }] }`. `?semua=1` (superadmin) termasuk yang tidak aktif |
+| POST | `/api/ref/{jenis}` | superadmin | Body `{ nama, aktif?, daerahId?, alamat? }` (`daerahId`/`alamat` untuk `lokasi` sahaja) → 201 |
+| PATCH | `/api/ref/{jenis}/{id}` | superadmin | Medan sama, semuanya pilihan |
+
+### Panel superadmin
+
+| Kaedah | Laluan | Keterangan |
+|---|---|---|
+| GET | `/api/admin/users?status=&q=` | `{ data: [pengguna + peranan] }`. Tapis status, cari nama atau emel |
+| PATCH | `/api/admin/users/{id}` | Body `{ status?, roles?, jawatan?, gred? }`. Aktifkan tanpa peranan → beri `pegawai`. Nyahaktif → tamatkan sesi. Superadmin tak boleh nyahaktif atau buang peranan superadmin sendiri (400 `self_lockout`) |
+| GET | `/api/admin/audit-logs?tindakan=&userId=&dari=&hingga=&page=&pageSize=` | `{ data, page, pageSize, total }`. `tindakan` dipadan secara prefix (cth. `pengguna.`) |
+
+### Tindakan dalam audit log
+
+`auth.login`, `auth.logout`, `pengguna.status.{aktif|nyahaktif|menunggu}`, `pengguna.peranan.tukar`,
+`pengguna.kemaskini`, `rujukan.cipta`, `rujukan.kemaskini`. Setiap rekod menyimpan nilai `dari`/`ke` bila berkaitan.
+
+## Produksi
+
+```bash
+docker build --target prod -t skippf-backend .
+```
+
+Container produksi menjalankan `migrate --force` dan `optimize`, kemudian FrankenPHP pada port 8000.
+Untuk worker dan scheduler, jalankan image yang sama dengan arahan `php artisan queue:work` dan `php artisan schedule:work`.

@@ -1,0 +1,49 @@
+<?php
+
+use App\Http\Controllers\Admin\AuditLogController;
+use App\Http\Controllers\Admin\UserController;
+use App\Http\Controllers\AuthController;
+use App\Http\Controllers\MeController;
+use App\Http\Controllers\ReferenceController;
+use App\Models\RefItem;
+use Illuminate\Support\Facades\Route;
+
+/*
+| Semua laluan di bawah /api dan guna kumpulan middleware `web` (sesi + CSRF),
+| kerana frontend Next.js mem-proxy /api/* dari origin yang sama.
+*/
+
+Route::pattern('jenis', implode('|', array_map(fn ($t) => preg_quote($t, '/'), array_keys(RefItem::TYPES))));
+
+Route::prefix('api')->group(function () {
+    Route::get('health', fn () => ['ok' => true]);
+
+    // ── Auth ───────────────────────────────────────────────────────────────
+    Route::prefix('auth')->middleware('throttle:auth')->group(function () {
+        Route::get('google/redirect', [AuthController::class, 'googleRedirect']);
+        Route::get('google/callback', [AuthController::class, 'googleCallback']);
+        Route::post('logout', [AuthController::class, 'logout']);
+        Route::get('csrf-cookie', [AuthController::class, 'csrfCookie']);
+        // 404 kecuali DEV_LOGIN aktif dan bukan produksi (disemak dalam controller).
+        Route::post('dev-login', [AuthController::class, 'devLogin']);
+    });
+
+    // ── Pengguna semasa (termasuk akaun belum aktif) ──────────────────────────
+    Route::get('me', MeController::class)->middleware('auth.api:allow-inactive');
+
+    // ── Pengguna aktif ─────────────────────────────────────────────────────────
+    Route::middleware('auth.api')->group(function () {
+        Route::get('ref', [ReferenceController::class, 'types']);
+        Route::get('ref/{jenis}', [ReferenceController::class, 'index']);
+        Route::middleware('role:superadmin')->group(function () {
+            Route::post('ref/{jenis}', [ReferenceController::class, 'store']);
+            Route::patch('ref/{jenis}/{id}', [ReferenceController::class, 'update'])->whereNumber('id');
+        });
+
+        Route::prefix('admin')->middleware('role:superadmin')->group(function () {
+            Route::get('users', [UserController::class, 'index']);
+            Route::patch('users/{id}', [UserController::class, 'update']);
+            Route::get('audit-logs', [AuditLogController::class, 'index']);
+        });
+    });
+});
