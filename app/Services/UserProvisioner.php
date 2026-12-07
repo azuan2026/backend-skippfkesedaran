@@ -16,15 +16,40 @@ use Illuminate\Support\Facades\DB;
  */
 class UserProvisioner
 {
-    public static function isAllowedEmail(?string $email, ?string $domain = null): bool
+    /** @return list<string> */
+    public static function allowedDomains(): array
     {
-        $domain = strtolower($domain ?? config('auth.allowed_email_domain'));
+        return array_values((array) config('auth.allowed_email_domains'));
+    }
+
+    /** Domain bahagian emel (huruf kecil), atau null jika format tidak sah. */
+    public static function emailDomain(?string $email): ?string
+    {
         if (! $email) {
-            return false;
+            return null;
         }
         $parts = explode('@', strtolower(trim($email)));
 
-        return count($parts) === 2 && $parts[0] !== '' && $parts[1] === $domain;
+        return count($parts) === 2 && $parts[0] !== '' && $parts[1] !== '' ? $parts[1] : null;
+    }
+
+    /** @param  list<string>|string|null  $domains */
+    public static function isAllowedEmail(?string $email, array|string|null $domains = null): bool
+    {
+        $domains = array_map('strtolower', (array) ($domains ?? self::allowedDomains()));
+        $domain = self::emailDomain($email);
+
+        return $domain !== null && in_array($domain, $domains, true);
+    }
+
+    public static function isConsumerDomain(string $domain): bool
+    {
+        return in_array(strtolower($domain), (array) config('auth.consumer_email_domains'), true);
+    }
+
+    public static function allowedDomainsText(): string
+    {
+        return implode(' atau ', array_map(fn ($d) => '@'.$d, self::allowedDomains()));
     }
 
     /** @return list<string> */
@@ -45,7 +70,7 @@ class UserProvisioner
         $email = strtolower(trim($email));
 
         if (! self::isAllowedEmail($email)) {
-            throw new LoginRejected('domain_not_allowed', 'Hanya emel @'.config('auth.allowed_email_domain').' dibenarkan.');
+            throw new LoginRejected('domain_not_allowed', 'Hanya emel '.self::allowedDomainsText().' dibenarkan.');
         }
 
         $user = User::where('email', $email)->first();

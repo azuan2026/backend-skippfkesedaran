@@ -24,6 +24,7 @@ Route::prefix('api')->group(function () {
         Route::get('google/callback', [AuthController::class, 'googleCallback']);
         Route::post('logout', [AuthController::class, 'logout']);
         Route::get('csrf-cookie', [AuthController::class, 'csrfCookie']);
+        Route::get('options', [AuthController::class, 'options']);
         // 404 kecuali DEV_LOGIN aktif dan bukan produksi (disemak dalam controller).
         Route::post('dev-login', [AuthController::class, 'devLogin']);
     });

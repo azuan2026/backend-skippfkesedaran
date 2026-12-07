@@ -117,7 +117,14 @@ return [
     /*
     | Peraturan akses Platform Bahan Kesedaran
     */
-    'allowed_email_domain' => env('ALLOWED_EMAIL_DOMAIN', 'moh.gov.my'),
+    // Domain emel yang dibenarkan, dipisah koma (cth. "moh.gov.my,gmail.com").
+    // ALLOWED_EMAIL_DOMAIN (tunggal) dikekalkan untuk keserasian.
+    'allowed_email_domains' => array_values(array_filter(array_map(
+        fn ($d) => strtolower(trim($d)),
+        explode(',', (string) env('ALLOWED_EMAIL_DOMAINS', env('ALLOWED_EMAIL_DOMAIN', 'moh.gov.my'))),
+    ))),
+    // Domain akaun Google peribadi: tiada claim `hd`, jadi semakan `hd` dilangkau untuk domain ini sahaja.
+    'consumer_email_domains' => ['gmail.com', 'googlemail.com'],
     'superadmin_emails' => env('SUPERADMIN_EMAILS', ''),
     'default_cawangan_id' => env('DEFAULT_CAWANGAN_ID', 'cpf-pahang'),
     // Login dev tanpa Google: TIDAK PERNAH aktif dalam produksi.

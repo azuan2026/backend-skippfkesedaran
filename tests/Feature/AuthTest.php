@@ -111,6 +111,45 @@ describe('login Google', function () {
             ->assertRedirect('http://localhost:3000/login?error=domain_not_allowed');
     });
 
+    describe('bila gmail.com turut dibenarkan', function () {
+        beforeEach(fn () => config(['auth.allowed_email_domains' => ['moh.gov.my', 'gmail.com']]));
+
+        it('redirect tanpa hd (pemilih akaun tidak dihadkan)', function () {
+            config(['services.google.client_id' => 'cid', 'services.google.client_secret' => 'sec']);
+            $res = $this->get('/api/auth/google/redirect')->assertRedirect();
+            expect($res->headers->get('Location'))->not->toContain('hd=');
+        });
+
+        it('akaun Gmail disahkan → daftar & menunggu', function () {
+            fakeGoogle(['email' => 'Ali@Gmail.com', 'email_verified' => true]);
+            $this->get('/api/auth/google/callback?code=x')->assertRedirect('http://localhost:3000/menunggu');
+            expect(User::firstWhere('email', 'ali@gmail.com')?->status)->toBe(UserStatus::Menunggu);
+        });
+
+        it('akaun Gmail belum disahkan ditolak', function () {
+            fakeGoogle(['email' => 'ali@gmail.com', 'email_verified' => false]);
+            $this->get('/api/auth/google/callback?code=x')
+                ->assertRedirect('http://localhost:3000/login?error=domain_not_allowed');
+            $this->assertGuest();
+        });
+
+        it('emel moh.gov.my masih wajib ada claim hd', function () {
+            fakeGoogle(['email' => 'ali@moh.gov.my', 'email_verified' => true]);
+            $this->get('/api/auth/google/callback?code=x')
+                ->assertRedirect('http://localhost:3000/login?error=domain_not_allowed');
+        });
+
+        it('domain lain tetap ditolak', function () {
+            fakeGoogle(['email' => 'ali@yahoo.com', 'email_verified' => true]);
+            $this->get('/api/auth/google/callback?code=x')
+                ->assertRedirect('http://localhost:3000/login?error=domain_not_allowed');
+        });
+
+        it('options memaparkan senarai domain', function () {
+            $this->getJson('/api/auth/options')->assertOk()->assertJson(['domains' => ['moh.gov.my', 'gmail.com']]);
+        });
+    });
+
     it('pengguna aktif → ke /dashboard', function () {
         User::factory()->withRoles(Role::Pegawai)->create(['email' => 'aktif@moh.gov.my']);
         fakeGoogle(['email' => 'aktif@moh.gov.my', 'hd' => 'moh.gov.my', 'email_verified' => true]);

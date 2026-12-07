@@ -31,7 +31,7 @@
         <env name="SESSION_DRIVER" value="array"/>
         <env name="DEV_LOGIN" value="true"/>
         <env name="SUPERADMIN_EMAILS" value="boss@moh.gov.my"/>
-        <env name="ALLOWED_EMAIL_DOMAIN" value="moh.gov.my"/>
+        <env name="ALLOWED_EMAIL_DOMAINS" value="moh.gov.my"/>
         <env name="PULSE_ENABLED" value="false"/>
         <env name="TELESCOPE_ENABLED" value="false"/>
         <env name="NIGHTWATCH_ENABLED" value="false"/>

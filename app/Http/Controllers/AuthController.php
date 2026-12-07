@@ -30,9 +30,14 @@ class AuthController extends Controller
         /** @var GoogleProvider $driver */
         $driver = Socialite::driver('google');
 
-        return $driver
-            ->with(['hd' => config('auth.allowed_email_domain'), 'prompt' => 'select_account'])
-            ->redirect();
+        // `hd` hanya bila satu domain Workspace dibenarkan (ia mengehadkan pemilih akaun Google).
+        $domains = UserProvisioner::allowedDomains();
+        $params = ['prompt' => 'select_account'];
+        if (count($domains) === 1 && ! UserProvisioner::isConsumerDomain($domains[0])) {
+            $params['hd'] = $domains[0];
+        }
+
+        return $driver->with($params)->redirect();
     }
 
     public function googleCallback(Request $request): RedirectResponse
@@ -50,9 +55,13 @@ class AuthController extends Controller
             return $this->toFrontend('/login?error=google_gagal');
         }
 
-        // Lapisan 1: claim `hd` dari Google mesti sepadan (bukan sekadar hint).
+        // Lapisan 1: emel disahkan Google, domain dibenarkan, dan untuk domain Workspace
+        // claim `hd` mesti sepadan (bukan sekadar hint). Gmail peribadi tiada `hd`.
         $raw = $google->getRaw();
-        if (($raw['hd'] ?? null) !== config('auth.allowed_email_domain') || ! ($raw['email_verified'] ?? false)) {
+        $domain = UserProvisioner::emailDomain($google->getEmail());
+        $hdOk = $domain !== null
+            && (UserProvisioner::isConsumerDomain($domain) ? ! isset($raw['hd']) : ($raw['hd'] ?? null) === $domain);
+        if (! ($raw['email_verified'] ?? false) || ! UserProvisioner::isAllowedEmail($google->getEmail()) || ! $hdOk) {
             return $this->toFrontend('/login?error=domain_not_allowed');
         }
 
@@ -100,6 +109,15 @@ class AuthController extends Controller
         $request->session()->regenerateToken();
 
         return response()->json(['ok' => true]);
+    }
+
+    /** Tetapan login awam untuk halaman login frontend. */
+    public function options(): JsonResponse
+    {
+        return response()->json([
+            'domains' => UserProvisioner::allowedDomains(),
+            'google' => (bool) config('services.google.client_id'),
+        ]);
     }
 
     /** Set cookie XSRF-TOKEN (sandaran untuk pelayar tanpa Sec-Fetch-Site). */

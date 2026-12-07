@@ -17,3 +17,12 @@ it('hanya membenarkan domain tepat', function (?string $email, bool $expected) {
     ['', false],
     [null, false],
 ]);
+
+it('menyokong beberapa domain', function (string $email, bool $expected) {
+    expect(UserProvisioner::isAllowedEmail($email, ['moh.gov.my', 'gmail.com']))->toBe($expected);
+})->with([
+    ['ali@moh.gov.my', true],
+    ['ALI@GMAIL.COM', true],
+    ['ali@gmail.com.evil.com', false],
+    ['ali@yahoo.com', false],
+]);
