@@ -1,6 +1,7 @@
 # Staging: image produksi dijalankan di PC, disambung ke Cloudflare melalui Tunnel + Workers VPC.
 # Backend HANYA mendengar di 127.0.0.1:8100 (tidak terdedah ke rangkaian); frontend Worker
-# sampai ke sini melalui cloudflared. Lihat docs/staging.md.
+# sampai ke sini melalui cloudflared. PostgreSQL dalam container sendiri, backup harian ke R2.
+# Lihat docs/staging.md.
 #
 #   docker compose -p skippf-staging -f docker-compose.staging.yml --env-file .env.staging up -d --build
 x-app: &app
@@ -8,8 +9,24 @@ x-app: &app
   image: skippf-backend:staging
   env_file: .env.staging
   restart: unless-stopped
+  depends_on:
+    db: { condition: service_healthy }
 
 services:
+  db:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${DB_DATABASE}
+      POSTGRES_USER: ${DB_USERNAME}
+      POSTGRES_PASSWORD: ${DB_PASSWORD}
+    volumes: [pgdata:/var/lib/postgresql/data]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${DB_USERNAME} -d ${DB_DATABASE}"]
+      interval: 5s
+      retries: 20
+    # Tiada port didedahkan: hanya container dalam projek ini boleh sambung.
+
   app:
     <<: *app
     ports: ["127.0.0.1:8100:8000"]
@@ -17,9 +34,23 @@ services:
   worker:
     <<: *app
     command: ["php", "artisan", "queue:work", "--tries=3", "--sleep=3"]
-    depends_on: [app]
+    healthcheck: { disable: true }
 
   scheduler:
     <<: *app
     command: ["php", "artisan", "schedule:work"]
-    depends_on: [app]
+    healthcheck: { disable: true }
+
+  # Backup harian: pg_dump → volume "backups" (simpan 7 hari) + R2 (bucket BACKUP_BUCKET)
+  backup:
+    build: ./docker/backup
+    image: skippf-backup:staging
+    env_file: .env.staging
+    restart: unless-stopped
+    volumes: [backups:/backups]
+    depends_on:
+      db: { condition: service_healthy }
+
+volumes:
+  pgdata:
+  backups:

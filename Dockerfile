@@ -29,5 +29,7 @@ RUN composer dump-autoload --optimize --no-dev \
     && chown -R www-data:www-data storage bootstrap/cache /data/caddy /config/caddy
 USER www-data
 EXPOSE 8000
+# Ganti healthcheck lalai FrankenPHP (port admin Caddy 2019, dimatikan dalam php-server)
+HEALTHCHECK --interval=30s --timeout=5s --start-period=60s --retries=3 CMD curl -fsS http://localhost:8000/up || exit 1
 # Migrasi + data rujukan (idempotent) + cache konfigurasi semasa mula, kemudian hidangkan melalui FrankenPHP
 CMD ["sh", "-c", "php artisan migrate --force && php artisan db:seed --force && php artisan optimize && frankenphp php-server --root public --listen :8000"]
