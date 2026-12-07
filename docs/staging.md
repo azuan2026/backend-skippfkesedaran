@@ -19,6 +19,7 @@ Pelayar ──HTTPS──► Cloudflare Worker "skippf-kesedaran" (frontend Next
 | Worker | `skippf-kesedaran` |
 | Tunnel | `skippf-backend-staging` (`40ae2a61-be99-4f37-b186-e68be02bb3f8`) |
 | VPC service | `skippf-backend-staging` (`01a250cc-22bc-76f3-99c5-9a6f7403f1ee`) → `127.0.0.1:8100` |
+| R2 bucket | `skippf-bahan-staging` (APAC, private, CORS: origin staging + localhost:3000, GET/PUT/HEAD) |
 
 ## Hidupkan
 
@@ -36,7 +37,10 @@ cp .env.staging.example .env.staging   # sekali sahaja, kemudian isi nilai
    - Authorized redirect URI: `https://skippf-kesedaran.misi-tobats.workers.dev/api/auth/google/callback`
    - OAuth consent screen: *External*, tambah pengguna ujian (emel pegawai) semasa status *Testing*.
    - Salin Client ID & Secret ke `GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET`.
-4. `SUPERADMIN_EMAILS`: emel anda (automatik jadi superadmin aktif semasa login pertama).
+4. **R2** (fail bahan, Fasa 1): dashboard Cloudflare → R2 → *Manage API tokens* → *Create API token*,
+   kebenaran *Object Read & Write* untuk bucket `skippf-bahan-staging` sahaja. Salin Access Key ID & Secret ke
+   `AWS_ACCESS_KEY_ID` / `AWS_SECRET_ACCESS_KEY`.
+5. `SUPERADMIN_EMAILS`: emel anda (automatik jadi superadmin aktif semasa login pertama).
 
 Selepas tukar `.env.staging`, jalankan semula `./scripts/staging-up.sh`.
 
