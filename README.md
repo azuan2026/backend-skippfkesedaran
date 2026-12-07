@@ -57,7 +57,7 @@ CI (`.github/workflows/ci.yml`) menjalankan ketiga-tiga semakan ini pada setiap 
 |---|---|
 | `FRONTEND_URL` | URL frontend yang dilihat pelayar. Redirect selepas login dihantar ke sini |
 | `GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET` | OAuth client Google. Redirect URI: `{FRONTEND_URL}/api/auth/google/callback` |
-| `ALLOWED_EMAIL_DOMAIN` | Domain emel yang dibenarkan (default `moh.gov.my`) |
+| `ALLOWED_EMAIL_DOMAINS` | Domain emel dibenarkan, pisah koma (default `moh.gov.my`). Sementara: `moh.gov.my,gmail.com`. Domain Workspace wajib claim `hd`; Gmail disemak melalui `email_verified` |
 | `SUPERADMIN_EMAILS` | Emel (pisah koma) yang automatik jadi superadmin aktif semasa login pertama |
 | `SESSION_LIFETIME` | Tempoh sesi tidak aktif, dalam minit (default 480 = 8 jam) |
 | `SESSION_SECURE_COOKIE` | Mesti `true` dalam produksi (HTTPS) |
@@ -95,6 +95,7 @@ Semua respons JSON. Ralat: `{ "error": "<kod>", "message": "<mesej BM>" }`, atau
 | POST | `/api/auth/dev-login` | dev sahaja | Body `{ email, name? }` → `{ ok, status }`. 403 jika domain ditolak atau akaun dinyahaktif |
 | POST | `/api/auth/logout` | sesi | Tamatkan sesi |
 | GET | `/api/auth/csrf-cookie` | awam | Set cookie `XSRF-TOKEN` (204) |
+| GET | `/api/auth/options` | awam | `{ domains: [...], google: bool }` untuk halaman login |
 
 Kod ralat login: `domain_not_allowed`, `akaun_nyahaktif`, `access_denied`, `google_gagal`, `google_tidak_dikonfigurasi`.
 
@@ -137,11 +138,15 @@ Kod ralat login: `domain_not_allowed`, `akaun_nyahaktif`, `access_denied`, `goog
 `auth.login`, `auth.logout`, `pengguna.status.{aktif|nyahaktif|menunggu}`, `pengguna.peranan.tukar`,
 `pengguna.kemaskini`, `rujukan.cipta`, `rujukan.kemaskini`. Setiap rekod menyimpan nilai `dari`/`ke` bila berkaitan.
 
+## Staging
+
+Staging berjalan di PC dan disambung ke Cloudflare melalui Tunnel + Workers VPC. Lihat [docs/staging.md](docs/staging.md).
+
 ## Produksi
 
 ```bash
 docker build --target prod -t skippf-backend .
 ```
 
-Container produksi menjalankan `migrate --force` dan `optimize`, kemudian FrankenPHP pada port 8000.
+Container produksi menjalankan `migrate --force`, `db:seed --force` (data rujukan, idempotent) dan `optimize`, kemudian FrankenPHP pada port 8000.
 Untuk worker dan scheduler, jalankan image yang sama dengan arahan `php artisan queue:work` dan `php artisan schedule:work`.

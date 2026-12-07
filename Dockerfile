@@ -26,8 +26,8 @@ RUN composer install --no-dev --no-scripts --no-autoloader --prefer-dist --no-in
 COPY . .
 RUN composer dump-autoload --optimize --no-dev \
     && rm -f .env \
-    && chown -R www-data:www-data storage bootstrap/cache
+    && chown -R www-data:www-data storage bootstrap/cache /data/caddy /config/caddy
 USER www-data
 EXPOSE 8000
-# Migrasi + cache konfigurasi semasa mula, kemudian hidangkan melalui FrankenPHP
-CMD ["sh", "-c", "php artisan migrate --force && php artisan optimize && frankenphp php-server --root public --listen :8000"]
+# Migrasi + data rujukan (idempotent) + cache konfigurasi semasa mula, kemudian hidangkan melalui FrankenPHP
+CMD ["sh", "-c", "php artisan migrate --force && php artisan db:seed --force && php artisan optimize && frankenphp php-server --root public --listen :8000"]

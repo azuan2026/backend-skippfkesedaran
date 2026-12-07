@@ -1,0 +1,25 @@
+# Staging: image produksi dijalankan di PC, disambung ke Cloudflare melalui Tunnel + Workers VPC.
+# Backend HANYA mendengar di 127.0.0.1:8100 (tidak terdedah ke rangkaian); frontend Worker
+# sampai ke sini melalui cloudflared. Lihat docs/staging.md.
+#
+#   docker compose -p skippf-staging -f docker-compose.staging.yml --env-file .env.staging up -d --build
+x-app: &app
+  build: { context: ., target: prod }
+  image: skippf-backend:staging
+  env_file: .env.staging
+  restart: unless-stopped
+
+services:
+  app:
+    <<: *app
+    ports: ["127.0.0.1:8100:8000"]
+
+  worker:
+    <<: *app
+    command: ["php", "artisan", "queue:work", "--tries=3", "--sleep=3"]
+    depends_on: [app]
+
+  scheduler:
+    <<: *app
+    command: ["php", "artisan", "schedule:work"]
+    depends_on: [app]
