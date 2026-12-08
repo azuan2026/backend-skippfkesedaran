@@ -5,6 +5,7 @@ use App\Http\Controllers\Admin\UserController;
 use App\Http\Controllers\AuthController;
 use App\Http\Controllers\BahanController;
 use App\Http\Controllers\BahanZipController;
+use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\EventController;
 use App\Http\Controllers\MeController;
 use App\Http\Controllers\PegawaiController;
@@ -46,6 +47,7 @@ Route::prefix('api')->group(function () {
         });
 
         Route::get('pegawai', PegawaiController::class);
+        Route::get('dashboard', DashboardController::class);
 
         // ── Event ──────────────────────────────────────────────────────────────
         Route::prefix('events')->controller(EventController::class)->group(function () {

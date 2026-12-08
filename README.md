@@ -186,6 +186,16 @@ Body cipta/sunting: `{ tajuk, jenis (cipta sahaja: poster|gambar|video|dokumen),
 tarikh (Y-m-d), daerahId, lokasiId?, tempat?, pegawaiIds[], kategoriIds[] (min 1, data rujukan kategori-bahan),
 kebenaranGambar? (null = tiada orang awam, true/false) }`. Draf yang tidak disiapkan dibuang selepas 72 jam (`bahan:bersih-draf`, 03:00).
 
+### Dashboard (Fasa 1)
+
+| Kaedah | Laluan | Akses | Nota |
+|---|---|---|---|
+| GET | `/api/dashboard` | aktif | `{ eventAkanDatang[5], tugasan[], bahanTerbaru[4], penyelaras }` |
+
+`tugasan[].jenis`: `laporan` (PIC, event diluluskan sudah tamat), `event_ditolak`, `bahan_ditolak`, `upload_tak_siap` (draf).
+`penyelaras` (null bagi pegawai biasa): `eventMenunggu`, `bahanMenunggu`, `laporanLewat` (setiap satu `{ jumlah, senarai[5] }`)
+dan `eventMingguIni` (Isnin–Ahad, waktu Malaysia).
+
 ### Tindakan dalam audit log
 
 `auth.login`, `auth.logout`, `pengguna.status.{aktif|nyahaktif|menunggu}`, `pengguna.peranan.tukar`,
