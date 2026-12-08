@@ -2,7 +2,9 @@
 
 # ── Asas: FrankenPHP + PHP 8.4 ───────────────────────────────────────────────
 FROM dunglas/frankenphp:1-php8.4 AS base
-RUN install-php-extensions pdo_pgsql pgsql intl zip bcmath pcntl opcache
+RUN install-php-extensions pdo_pgsql pgsql intl zip bcmath pcntl opcache gd exif
+# FFmpeg: poster frame & preview video (queue worker, Fasa 1)
+RUN apt-get update && apt-get install -y --no-install-recommends ffmpeg && rm -rf /var/lib/apt/lists/*
 COPY --from=composer:2 /usr/bin/composer /usr/bin/composer
 ENV COMPOSER_ALLOW_SUPERUSER=1
 WORKDIR /app

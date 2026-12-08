@@ -23,7 +23,9 @@ docker compose up -d                 # db + app (http://localhost:8000) + worker
 ```
 
 - `./dc.sh <arahan>` menjalankan arahan dalam container PHP, contohnya `./dc.sh composer require ...`.
-- MinIO (S3 dev): `docker compose --profile storage up -d`, konsol di http://localhost:9001.
+- S3 dev untuk fail bahan (RustFS, serasi S3; image MinIO tidak lagi diterbitkan): `docker compose --profile storage up -d`,
+  kemudian sekali sahaja `./dc.sh php artisan bahan:sedia-bucket` (cipta bucket + CORS). Konsol di http://localhost:9001.
+- Worker `worker-media` (queue `media`) menjana thumbnail, poster frame & preview video dengan FFmpeg.
 - `vendor/` disimpan dalam named volume Docker supaya laju di Windows/macOS. Dependency dipasang
   automatik bila container `app` dimulakan.
 
@@ -159,11 +161,37 @@ penganjur?, sasaranPeserta?, barangDiperlukan?, catatan?, picId, pegawaiIds[] }`
 (cth. `2027-01-15T09:00:00+08:00`); API memulangkan UTC. Pertindihan dikira terhadap event `cadangan`/`diluluskan` lain
 yang melibatkan PIC atau pegawai yang sama. Ia amaran sahaja, bukan sekatan.
 
+### Bahan (Fasa 1)
+
+Fail tidak melalui backend: pelayar PUT terus ke storage (presigned URL), backend hanya menandatangani URL dan mengesahkan.
+Fail > 16 MB dimuat naik secara multipart (bahagian 16 MB) dan boleh disambung.
+
+| Kaedah | Laluan | Siapa | Nota |
+|---|---|---|---|
+| GET | `/api/bahan?q=&jenis=&status=&eventId=&daerahId=&pegawaiId=&kategoriId=&dari=&hingga=&saya=1&page=` | aktif | Galeri, 24 sehalaman `{ data, page, pageSize, total }`. Pegawai: `diluluskan` + milik sendiri. Draf tidak disenaraikan |
+| GET | `/api/bahan/tetapan` | aktif | Had saiz & MIME dibenarkan ikut jenis |
+| POST | `/api/bahan` | aktif | Metadata + `fail: { nama, saiz, mime }` → 201 `{ data (status draf), upload: { mod: tunggal\|multipart, saizBahagian, bilBahagian } }` |
+| GET | `/api/bahan/{id}/upload` | pemilik draf | `{ upload, selesai: [{ bahagian, saiz }] }` (untuk sambung semula) |
+| POST | `/api/bahan/{id}/upload/url` | pemilik draf | Body `{ bahagian: [n...] }` (maks 50) → `{ data: [{ bahagian, url }] }`. Mod tunggal: tanpa body |
+| POST | `/api/bahan/{id}/upload/selesai` | pemilik draf | Sahkan saiz + jenis fail sebenar (magic bytes) → status `menunggu`, jana media. 409 jika belum lengkap, 422 `invalid_file` (fail dibuang) |
+| DELETE | `/api/bahan/{id}/upload` | pemilik draf | Batal upload, buang semua |
+| GET | `/api/bahan/{id}` | boleh lihat | Butiran + `lihatUrl` (signed, 60 min), `kebenaran: { edit, semak, padam, muatTurun }`. Dikira paparan jika diluluskan |
+| PUT | `/api/bahan/{id}` | `kebenaran.edit` | Metadata sahaja. `ditolak` → `menunggu` semula |
+| POST | `/api/bahan/{id}/lulus` · `/tolak` | penyemak | `menunggu` sahaja. Tolak: body `{ sebab }` |
+| DELETE | `/api/bahan/{id}` | pemilik (belum lulus) / penyemak | Soft delete (fail kekal untuk audit) |
+| GET | `/api/bahan/{id}/muat-turun` | boleh lihat | 302 ke signed URL (lampiran). Direkod |
+| GET | `/api/events/{id}/bahan.zip` | boleh lihat event | ZIP semua bahan `diluluskan` event itu, distrim terus dari storage |
+
+Body cipta/sunting: `{ tajuk, jenis (cipta sahaja: poster|gambar|video|dokumen), keterangan?, eventId? (event diluluskan/selesai),
+tarikh (Y-m-d), daerahId, lokasiId?, tempat?, pegawaiIds[], kategoriIds[] (min 1, data rujukan kategori-bahan),
+kebenaranGambar? (null = tiada orang awam, true/false) }`. Draf yang tidak disiapkan dibuang selepas 72 jam (`bahan:bersih-draf`, 03:00).
+
 ### Tindakan dalam audit log
 
 `auth.login`, `auth.logout`, `pengguna.status.{aktif|nyahaktif|menunggu}`, `pengguna.peranan.tukar`,
 `pengguna.kemaskini`, `rujukan.cipta`, `rujukan.kemaskini`, `event.cipta`, `event.kemaskini`, `event.lulus`,
-`event.tolak`, `event.batal`, `event.laporan`. Setiap rekod menyimpan nilai `dari`/`ke` bila berkaitan.
+`event.tolak`, `event.batal`, `event.laporan`, `bahan.muat_naik`, `bahan.fail_ditolak`, `bahan.kemaskini`, `bahan.lulus`,
+`bahan.tolak`, `bahan.padam`, `bahan.muat_turun`, `bahan.zip`. Setiap rekod menyimpan nilai `dari`/`ke` bila berkaitan.
 
 ## Staging
 

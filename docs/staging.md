@@ -46,6 +46,12 @@ cp .env.staging.example .env.staging   # sekali sahaja, kemudian isi nilai
 
 Selepas tukar `.env.staging`, jalankan semula `./scripts/staging-up.sh`.
 
+**Fail bahan:** pelayar upload/muat turun terus ke R2 melalui presigned URL. CORS bucket mesti benarkan origin staging
+(GET/PUT/HEAD). Selepas token R2 diisi, boleh juga jalankan:
+`docker compose -p skippf-staging -f docker-compose.staging.yml --env-file .env.staging exec app php artisan bahan:sedia-bucket --origin=https://skippf-kesedaran.misi-tobats.workers.dev --origin=http://localhost:3000`
+(token perlu kebenaran *Admin Read & Write* untuk ubah CORS; jika tidak, CORS sedia ada di dashboard sudah mencukupi).
+Servis `worker-media` menjana thumbnail & preview video (FFmpeg) dalam PC.
+
 ## Database & backup
 
 - PostgreSQL 17 dalam container `db` (volume Docker `skippf-staging_pgdata`). Tiada port didedahkan.

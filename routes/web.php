@@ -3,6 +3,8 @@
 use App\Http\Controllers\Admin\AuditLogController;
 use App\Http\Controllers\Admin\UserController;
 use App\Http\Controllers\AuthController;
+use App\Http\Controllers\BahanController;
+use App\Http\Controllers\BahanZipController;
 use App\Http\Controllers\EventController;
 use App\Http\Controllers\MeController;
 use App\Http\Controllers\PegawaiController;
@@ -56,6 +58,24 @@ Route::prefix('api')->group(function () {
             Route::post('{id}/tolak', 'reject');
             Route::post('{id}/batal', 'cancel');
             Route::post('{id}/laporan', 'report');
+        });
+        Route::get('events/{id}/bahan.zip', BahanZipController::class);
+
+        // ── Bahan ──────────────────────────────────────────────────────────────
+        Route::prefix('bahan')->controller(BahanController::class)->group(function () {
+            Route::get('/', 'index');
+            Route::post('/', 'store')->middleware('throttle:upload');
+            Route::get('tetapan', 'settings');
+            Route::get('{id}', 'show');
+            Route::put('{id}', 'update');
+            Route::delete('{id}', 'destroy');
+            Route::post('{id}/lulus', 'approve');
+            Route::post('{id}/tolak', 'reject');
+            Route::get('{id}/muat-turun', 'download');
+            Route::get('{id}/upload', 'uploadStatus');
+            Route::post('{id}/upload/url', 'uploadUrls');
+            Route::post('{id}/upload/selesai', 'uploadComplete');
+            Route::delete('{id}/upload', 'uploadAbort');
         });
 
         Route::prefix('admin')->middleware('role:superadmin')->group(function () {

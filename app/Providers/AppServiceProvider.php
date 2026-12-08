@@ -2,6 +2,7 @@
 
 namespace App\Providers;
 
+use App\Services\BahanStorage;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Http\Request;
@@ -12,7 +13,7 @@ class AppServiceProvider extends ServiceProvider
 {
     public function register(): void
     {
-        //
+        $this->app->singleton(BahanStorage::class);
     }
 
     public function boot(): void
@@ -21,5 +22,6 @@ class AppServiceProvider extends ServiceProvider
         Model::shouldBeStrict(! $this->app->isProduction());
 
         RateLimiter::for('auth', fn (Request $request) => Limit::perMinute(30)->by($request->ip()));
+        RateLimiter::for('upload', fn (Request $request) => Limit::perMinute(60)->by($request->user()?->getAuthIdentifier() ?: $request->ip()));
     }
 }

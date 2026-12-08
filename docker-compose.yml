@@ -1,6 +1,6 @@
 # Persekitaran dev. PHP 8.4 dalam container: tak perlu pasang PHP di komputer.
 #   docker compose up -d                 → db + app (http://localhost:8000) + worker
-#   docker compose --profile storage up -d  → tambah MinIO (S3 dev, konsol http://localhost:9001)
+#   docker compose --profile storage up -d  → tambah S3 dev (RustFS) untuk fail bahan, konsol http://localhost:9001
 #   ./dc.sh php artisan migrate          → jalankan arahan artisan/composer dalam container
 x-app: &app
   build: { context: ., target: dev }
@@ -49,6 +49,15 @@ services:
       app: { condition: service_healthy }
       db: { condition: service_healthy }
 
+  # Worker media: thumbnail, poster frame & preview video (tugas panjang, queue "media")
+  worker-media:
+    <<: *app
+    command: ["php", "artisan", "queue:work", "database-media", "--queue=media", "--timeout=3600", "--tries=2", "--sleep=3"]
+    healthcheck: { disable: true }
+    depends_on:
+      app: { condition: service_healthy }
+      db: { condition: service_healthy }
+
   # Scheduler (semak pinjaman lewat, peringatan event pada fasa akan datang)
   scheduler:
     <<: *app
@@ -58,17 +67,19 @@ services:
       app: { condition: service_healthy }
       db: { condition: service_healthy }
 
-  minio:
-    image: minio/minio:latest
-    command: server /data --console-address ":9001"
+  # S3 dev untuk fail bahan (RustFS, serasi S3/MinIO). Bucket dicipta oleh `php artisan bahan:sedia-bucket`.
+  # Image MinIO tidak lagi diterbitkan di Docker Hub.
+  s3:
+    image: rustfs/rustfs:latest
     environment:
-      MINIO_ROOT_USER: skippf
-      MINIO_ROOT_PASSWORD: skippf-minio-dev
+      RUSTFS_ACCESS_KEY: skippf
+      RUSTFS_SECRET_KEY: skippf-minio-dev
+      RUSTFS_CONSOLE_ENABLE: "true"
     ports: ["9000:9000", "9001:9001"]
-    volumes: [miniodata:/data]
+    volumes: [s3data:/data]
     profiles: [storage]
 
 volumes:
   pgdata:
-  miniodata:
+  s3data:
   vendor:
