@@ -12,6 +12,7 @@ use App\Http\Controllers\MeController;
 use App\Http\Controllers\PegawaiController;
 use App\Http\Controllers\PinjamanController;
 use App\Http\Controllers\ReferenceController;
+use App\Http\Controllers\TemplatController;
 use App\Models\RefItem;
 use Illuminate\Support\Facades\Route;
 
@@ -64,6 +65,19 @@ Route::prefix('api')->group(function () {
             Route::post('{id}/laporan', 'report');
         });
         Route::get('events/{id}/bahan.zip', BahanZipController::class);
+
+        // ── Templat dokumen (Fasa 2) ───────────────────────────────────────────
+        Route::prefix('templat')->controller(TemplatController::class)->group(function () {
+            Route::get('/', 'index');
+            Route::get('{id}', 'show');
+            Route::get('{id}/muat-turun', 'download');
+            Route::middleware('role:penyelaras,superadmin')->group(function () {
+                Route::post('/', 'store');
+                Route::put('{id}', 'update');
+                Route::post('{id}/versi', 'addVersion');
+                Route::delete('{id}', 'destroy');
+            });
+        });
 
         // ── Pinjaman (Fasa 2) ──────────────────────────────────────────────────
         Route::prefix('pinjaman')->controller(PinjamanController::class)->group(function () {
