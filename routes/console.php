@@ -1,7 +1,10 @@
 <?php
 
 use App\Enums\BahanStatus;
+use App\Enums\PinjamanStatus;
+use App\Models\AuditLog;
 use App\Models\Bahan;
+use App\Models\Pinjaman;
 use App\Services\BahanStorage;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Schedule;
@@ -31,4 +34,21 @@ Artisan::command('bahan:sedia-bucket {--origin=* : Origin frontend dibenarkan (l
     $this->info(($created ? 'Bucket dicipta. ' : 'Bucket sedia ada. ').'CORS: '.implode(', ', $origins));
 })->purpose('Cipta bucket fail bahan & tetapkan CORS');
 
+/*
+| Pinjaman yang barangnya masih di luar selepas tarikh pulang → Lewat.
+| (Notifikasi emel disambung dalam Fasa 2 bahagian 4.)
+*/
+Artisan::command('pinjaman:semak-lewat', function () {
+    $today = now('Asia/Kuala_Lumpur')->toDateString();
+    $n = 0;
+    Pinjaman::query()->where('status', PinjamanStatus::Dikeluarkan->value)->where('tarikh_pulang', '<', $today)
+        ->each(function (Pinjaman $p) use (&$n) {
+            $p->update(['status' => PinjamanStatus::Lewat, 'lewat_pada' => now()]);
+            AuditLog::record(null, 'pinjaman.lewat', 'pinjaman', $p->id, ['kod' => $p->kod, 'tarikhPulang' => $p->tarikh_pulang->toDateString()]);
+            $n++;
+        });
+    $this->info("{$n} pinjaman ditanda lewat.");
+})->purpose('Tanda pinjaman lewat dipulangkan');
+
 Schedule::command('bahan:bersih-draf')->dailyAt('03:00');
+Schedule::command('pinjaman:semak-lewat')->hourly()->withoutOverlapping();

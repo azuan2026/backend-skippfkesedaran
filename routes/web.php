@@ -10,6 +10,7 @@ use App\Http\Controllers\EventController;
 use App\Http\Controllers\InventoriController;
 use App\Http\Controllers\MeController;
 use App\Http\Controllers\PegawaiController;
+use App\Http\Controllers\PinjamanController;
 use App\Http\Controllers\ReferenceController;
 use App\Models\RefItem;
 use Illuminate\Support\Facades\Route;
@@ -63,6 +64,22 @@ Route::prefix('api')->group(function () {
             Route::post('{id}/laporan', 'report');
         });
         Route::get('events/{id}/bahan.zip', BahanZipController::class);
+
+        // ── Pinjaman (Fasa 2) ──────────────────────────────────────────────────
+        Route::prefix('pinjaman')->controller(PinjamanController::class)->group(function () {
+            Route::get('/', 'index');
+            Route::post('/', 'store');
+            Route::get('ketersediaan', 'availability');
+            Route::get('bergerak', 'moving');
+            Route::get('unit/{unitId}', 'forUnit');
+            Route::get('{id}', 'show');
+            Route::put('{id}', 'update');
+            Route::post('{id}/lulus', 'approve');
+            Route::post('{id}/tolak', 'reject');
+            Route::post('{id}/batal', 'cancel');
+            Route::post('{id}/keluar', 'issue');
+            Route::post('{id}/pulang', 'return');
+        });
 
         // ── Inventori (Fasa 2) ─────────────────────────────────────────────────
         Route::prefix('inventori')->controller(InventoriController::class)->group(function () {

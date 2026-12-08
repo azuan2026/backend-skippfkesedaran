@@ -164,6 +164,25 @@ class InventoriItem extends Model
         ];
     }
 
+    /**
+     * Unit + pinjaman aktif (jika sedang dipinjam).
+     *
+     * @return list<array<string, mixed>>
+     */
+    private function unitsWithLoans(): array
+    {
+        $loans = PinjamanUnit::query()->with('baris.pinjaman:id,kod,pemohon_id,tarikh_pulang,status')
+            ->whereIn('unit_id', $this->units->pluck('id'))->whereNull('pulang_pada')->get()
+            ->mapWithKeys(fn (PinjamanUnit $pu) => [$pu->unit_id => [
+                'id' => $pu->baris->pinjaman->id,
+                'kod' => $pu->baris->pinjaman->kod,
+                'tarikhPulang' => $pu->baris->pinjaman->tarikh_pulang->toDateString(),
+                'status' => $pu->baris->pinjaman->status->value,
+            ]]);
+
+        return $this->units->map(fn (InventoriUnit $u) => $u->toApi() + ['pinjaman' => $loans[$u->id] ?? null])->values()->all();
+    }
+
     /** @return array<string, mixed> */
     public function toApi(User $viewer, bool $detail = false): array
     {
@@ -190,7 +209,7 @@ class InventoriItem extends Model
             'nilai' => $this->nilai,
             'keterangan' => $this->keterangan,
             'gambarUrl' => $this->gambar_key ? $storage->presignGet($this->gambar_key) : null,
-            'units' => $this->jenis === JenisItem::Berunit ? $this->units->map->toApi()->values()->all() : [],
+            'units' => $this->jenis === JenisItem::Berunit ? $this->unitsWithLoans() : [],
             'createdAt' => $this->created_at->toIso8601String(),
             'kebenaran' => ['urus' => $manage],
         ];
