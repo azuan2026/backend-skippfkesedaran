@@ -7,6 +7,7 @@ use App\Http\Controllers\BahanController;
 use App\Http\Controllers\BahanZipController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\EventController;
+use App\Http\Controllers\InventoriController;
 use App\Http\Controllers\MeController;
 use App\Http\Controllers\PegawaiController;
 use App\Http\Controllers\ReferenceController;
@@ -62,6 +63,26 @@ Route::prefix('api')->group(function () {
             Route::post('{id}/laporan', 'report');
         });
         Route::get('events/{id}/bahan.zip', BahanZipController::class);
+
+        // ── Inventori (Fasa 2) ─────────────────────────────────────────────────
+        Route::prefix('inventori')->controller(InventoriController::class)->group(function () {
+            Route::get('/', 'index');
+            Route::get('kod/{kod}', 'resolve');
+            Route::get('{id}', 'show');
+            Route::get('{id}/sejarah', 'history');
+            Route::middleware('role:pengurus_stor,superadmin')->group(function () {
+                Route::post('/', 'store');
+                Route::post('import', 'import');
+                Route::post('label', 'labels');
+                Route::patch('unit/{unitId}', 'updateUnit');
+                Route::put('{id}', 'update');
+                Route::delete('{id}', 'destroy');
+                Route::post('{id}/unit', 'addUnits');
+                Route::post('{id}/stok', 'adjustStock');
+                Route::post('{id}/gambar', 'uploadImage');
+                Route::delete('{id}/gambar', 'deleteImage');
+            });
+        });
 
         // ── Bahan ──────────────────────────────────────────────────────────────
         Route::prefix('bahan')->controller(BahanController::class)->group(function () {
