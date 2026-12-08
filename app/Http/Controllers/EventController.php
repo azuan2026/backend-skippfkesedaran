@@ -7,6 +7,9 @@ use App\Enums\UserStatus;
 use App\Models\AuditLog;
 use App\Models\Event;
 use App\Models\User;
+use App\Notifications\KeputusanSemakan;
+use App\Notifications\Notifikasi;
+use App\Services\Pemberitahu;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
@@ -78,6 +81,7 @@ class EventController extends Controller
         });
 
         AuditLog::record($me->id, 'event.cipta', 'event', $event->id, ['nama' => $event->nama]);
+        app(Pemberitahu::class)->tugasan($event, null, [], $me->id);
 
         return response()->json([
             'data' => $event->fresh(Event::WITH_DETAIL)?->toApi($me, true),
@@ -99,6 +103,8 @@ class EventController extends Controller
 
         $data = $this->validated($request);
         $resubmit = $event->status === EventStatus::Ditolak;
+        $picLama = $event->pic_id;
+        $pegawaiLama = $event->pegawai()->pluck('users.id')->all();
 
         DB::transaction(function () use ($event, $data, $resubmit) {
             $event->fill($this->columns($data));
@@ -113,6 +119,7 @@ class EventController extends Controller
         AuditLog::record($me->id, 'event.kemaskini', 'event', $event->id, [
             'nama' => $event->nama, 'hantarSemula' => $resubmit,
         ]);
+        app(Pemberitahu::class)->tugasan($event->fresh() ?? $event, $picLama, $pegawaiLama, $me->id);
 
         return response()->json([
             'data' => $event->fresh(Event::WITH_DETAIL)?->toApi($me, true),
@@ -244,6 +251,9 @@ class EventController extends Controller
         AuditLog::record($me->id, $to === EventStatus::Diluluskan ? 'event.lulus' : 'event.tolak', 'event', $event->id, array_filter([
             'nama' => $event->nama, 'sebab' => $data['sebab'] ?? null,
         ]));
+        Notifikasi::kepada([User::find($event->dicipta_oleh)], new KeputusanSemakan(
+            'event', $event->nama, $to === EventStatus::Diluluskan, $data['sebab'] ?? null, "/event/{$event->id}", $me->name,
+        ), $me->id);
 
         return response()->json(['data' => $event->fresh(Event::WITH_DETAIL)?->toApi($me, true)]);
     }

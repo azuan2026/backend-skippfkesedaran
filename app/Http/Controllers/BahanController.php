@@ -11,6 +11,8 @@ use App\Models\AuditLog;
 use App\Models\Bahan;
 use App\Models\Event;
 use App\Models\User;
+use App\Notifications\KeputusanSemakan;
+use App\Notifications\Notifikasi;
 use App\Services\BahanStorage;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
@@ -378,6 +380,9 @@ class BahanController extends Controller
         AuditLog::record($me->id, $to === BahanStatus::Diluluskan ? 'bahan.lulus' : 'bahan.tolak', 'bahan', $bahan->id, array_filter([
             'tajuk' => $bahan->tajuk, 'sebab' => $data['sebab'] ?? null,
         ]));
+        Notifikasi::kepada([User::find($bahan->dimuat_naik_oleh)], new KeputusanSemakan(
+            'bahan', $bahan->tajuk, $to === BahanStatus::Diluluskan, $data['sebab'] ?? null, "/bahan/{$bahan->id}", $me->name,
+        ), $me->id);
 
         return response()->json(['data' => $bahan->fresh(Bahan::WITH_DETAIL)?->toApi($me, true)]);
     }

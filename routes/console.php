@@ -6,6 +6,7 @@ use App\Models\AuditLog;
 use App\Models\Bahan;
 use App\Models\Pinjaman;
 use App\Services\BahanStorage;
+use App\Services\Pemberitahu;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Schedule;
 
@@ -36,7 +37,7 @@ Artisan::command('bahan:sedia-bucket {--origin=* : Origin frontend dibenarkan (l
 
 /*
 | Pinjaman yang barangnya masih di luar selepas tarikh pulang → Lewat.
-| (Notifikasi emel disambung dalam Fasa 2 bahagian 4.)
+| Pemohon & Pengurus Stor dimaklumkan melalui emel.
 */
 Artisan::command('pinjaman:semak-lewat', function () {
     $today = now('Asia/Kuala_Lumpur')->toDateString();
@@ -47,8 +48,15 @@ Artisan::command('pinjaman:semak-lewat', function () {
             AuditLog::record(null, 'pinjaman.lewat', 'pinjaman', $p->id, ['kod' => $p->kod, 'tarikhPulang' => $p->tarikh_pulang->toDateString()]);
             $n++;
         });
-    $this->info("{$n} pinjaman ditanda lewat.");
-})->purpose('Tanda pinjaman lewat dipulangkan');
+    $sent = app(Pemberitahu::class)->pinjamanLewat();
+    $this->info("{$n} pinjaman ditanda lewat. {$sent} emel dihantar.");
+})->purpose('Tanda pinjaman lewat dipulangkan & maklumkan pemohon/Pengurus Stor');
+
+Artisan::command('notifikasi:harian', function (Pemberitahu $p) {
+    $r = $p->harian();
+    $this->info("Peringatan event: {$r['peringatan']}, laporan tertunggak: {$r['laporan']}, pinjaman lewat: {$r['pinjaman']}.");
+})->purpose('Emel peringatan event, laporan tertunggak & pinjaman lewat');
 
 Schedule::command('bahan:bersih-draf')->dailyAt('03:00');
 Schedule::command('pinjaman:semak-lewat')->hourly()->withoutOverlapping();
+Schedule::command('notifikasi:harian')->dailyAt('08:00')->timezone('Asia/Kuala_Lumpur')->withoutOverlapping();

@@ -15,6 +15,8 @@ use App\Models\Pinjaman;
 use App\Models\PinjamanItem;
 use App\Models\PinjamanUnit;
 use App\Models\User;
+use App\Notifications\KeputusanSemakan;
+use App\Notifications\Notifikasi;
 use App\Services\BahanStorage;
 use App\Services\Ketersediaan;
 use Illuminate\Database\Eloquent\Builder;
@@ -231,6 +233,7 @@ class PinjamanController extends Controller
                 'kekurangan' => $short,
             ], 409);
         }
+        $this->notifyDecision($p, true, null, $me);
 
         return response()->json(['data' => $p->fresh(Pinjaman::WITH_DETAIL)?->toApi($me, true)]);
     }
@@ -525,6 +528,9 @@ class PinjamanController extends Controller
         AuditLog::record($me->id, $to === PinjamanStatus::Ditolak ? 'pinjaman.tolak' : 'pinjaman.batal', 'pinjaman', $p->id, [
             'kod' => $p->kod, 'sebab' => $data['sebab'] ?? null,
         ]);
+        if ($to === PinjamanStatus::Ditolak) {
+            $this->notifyDecision($p, false, $data['sebab'] ?? null, $me);
+        }
 
         return response()->json(['data' => $p->fresh(Pinjaman::WITH_DETAIL)?->toApi($me, true)]);
     }
@@ -599,6 +605,12 @@ class PinjamanController extends Controller
         }
 
         return $out;
+    }
+
+    private function notifyDecision(Pinjaman $p, bool $lulus, ?string $sebab, User $me): void
+    {
+        $tajuk = $p->kod.' ('.($p->event->nama ?? $p->tujuan).')';
+        Notifikasi::kepada([$p->pemohon], new KeputusanSemakan('pinjaman', $tajuk, $lulus, $sebab, "/pinjaman/{$p->id}", $me->name), $me->id);
     }
 
     private function find(User $me, string $id): ?Pinjaman
