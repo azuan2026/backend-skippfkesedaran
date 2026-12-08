@@ -4,7 +4,7 @@ API Laravel (PHP 8.4) untuk Platform Bahan Kesedaran. Frontend Next.js berada di
 [`frontend-skippfkesedaran`](https://github.com/azuan2026/frontend-skippfkesedaran) dan mem-proxy semua
 `/api/*` ke backend ini, jadi pelayar tak pernah akses backend secara terus.
 
-Status: **Fasa 0 (Asas), `v0.1`**. Rujuk PRD §10 untuk pelan berfasa.
+Status: **Fasa 1 (MVP) sedang dibina**. `v0.1` = Fasa 0. Rujuk PRD §10 untuk pelan berfasa.
 
 ## Stack
 
@@ -133,10 +133,37 @@ Kod ralat login: `domain_not_allowed`, `akaun_nyahaktif`, `access_denied`, `goog
 | PATCH | `/api/admin/users/{id}` | Body `{ status?, roles?, jawatan?, gred? }`. Aktifkan tanpa peranan → beri `pegawai`. Nyahaktif → tamatkan sesi. Superadmin tak boleh nyahaktif atau buang peranan superadmin sendiri (400 `self_lockout`) |
 | GET | `/api/admin/audit-logs?tindakan=&userId=&dari=&hingga=&page=&pageSize=` | `{ data, page, pageSize, total }`. `tindakan` dipadan secara prefix (cth. `pengguna.`) |
 
+### Event (Fasa 1)
+
+Status: `cadangan` → `diluluskan` → `selesai` (bila laporan dihantar). `cadangan` → `ditolak` (+sebab) → disunting
+pencipta → `cadangan`. `cadangan`/`diluluskan` → `dibatalkan` (+sebab). Penyemak = peranan `penyelaras` atau `superadmin`.
+
+Keterlihatan: `diluluskan`/`selesai`/`dibatalkan` dilihat semua pegawai aktif dalam cawangan. `cadangan`/`ditolak`
+hanya dilihat pencipta, PIC, pegawai terlibat dan penyemak (lain → 404).
+
+| Kaedah | Laluan | Akses | Keterangan |
+|---|---|---|---|
+| GET | `/api/events?dari=&hingga=&status=&saya=1&q=` | aktif | `{ data: [ringkasan] }`. `dari`/`hingga` (ISO) = event yang bertindih julat. `saya=1` = saya pencipta/PIC/terlibat |
+| POST | `/api/events` | aktif | Cipta cadangan → 201 `{ data, pertindihan }` |
+| GET | `/api/events/{id}` | boleh lihat | Butiran + `pegawai`, `laporan`, `kebenaran: { edit, semak, batal, laporan }` |
+| PUT | `/api/events/{id}` | `kebenaran.edit` | Borang penuh. Pencipta: semasa `cadangan`/`ditolak` (ditolak → dihantar semula). Penyemak: juga `diluluskan` |
+| POST | `/api/events/{id}/lulus` | penyemak | `cadangan` sahaja (409 jika bukan) |
+| POST | `/api/events/{id}/tolak` | penyemak | Body `{ sebab }` |
+| POST | `/api/events/{id}/batal` | pencipta (cadangan) / penyemak | Body `{ sebab }` |
+| POST | `/api/events/{id}/laporan` | PIC / penyemak | Selepas event tamat. Body `{ pesertaSebenar, ringkasan, isu? }` → status `selesai` |
+| POST | `/api/events/semak-pertindihan` | aktif | Body `{ mula, tamat, picId, pegawaiIds[], kecualiId? }` → `{ data: [{ pegawai, event }] }` |
+| GET | `/api/pegawai` | aktif | Pegawai aktif dalam cawangan `{ id, name, email, jawatan }` |
+
+Body cipta/sunting: `{ nama, jenisEventId, mula, tamat, daerahId, lokasiId?, tempat? (wajib jika tiada lokasiId),
+penganjur?, sasaranPeserta?, barangDiperlukan?, catatan?, picId, pegawaiIds[] }`. Masa dalam ISO 8601 dengan offset
+(cth. `2027-01-15T09:00:00+08:00`); API memulangkan UTC. Pertindihan dikira terhadap event `cadangan`/`diluluskan` lain
+yang melibatkan PIC atau pegawai yang sama. Ia amaran sahaja, bukan sekatan.
+
 ### Tindakan dalam audit log
 
 `auth.login`, `auth.logout`, `pengguna.status.{aktif|nyahaktif|menunggu}`, `pengguna.peranan.tukar`,
-`pengguna.kemaskini`, `rujukan.cipta`, `rujukan.kemaskini`. Setiap rekod menyimpan nilai `dari`/`ke` bila berkaitan.
+`pengguna.kemaskini`, `rujukan.cipta`, `rujukan.kemaskini`, `event.cipta`, `event.kemaskini`, `event.lulus`,
+`event.tolak`, `event.batal`, `event.laporan`. Setiap rekod menyimpan nilai `dari`/`ke` bila berkaitan.
 
 ## Staging
 

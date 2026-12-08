@@ -3,7 +3,9 @@
 use App\Http\Controllers\Admin\AuditLogController;
 use App\Http\Controllers\Admin\UserController;
 use App\Http\Controllers\AuthController;
+use App\Http\Controllers\EventController;
 use App\Http\Controllers\MeController;
+use App\Http\Controllers\PegawaiController;
 use App\Http\Controllers\ReferenceController;
 use App\Models\RefItem;
 use Illuminate\Support\Facades\Route;
@@ -39,6 +41,21 @@ Route::prefix('api')->group(function () {
         Route::middleware('role:superadmin')->group(function () {
             Route::post('ref/{jenis}', [ReferenceController::class, 'store']);
             Route::patch('ref/{jenis}/{id}', [ReferenceController::class, 'update'])->whereNumber('id');
+        });
+
+        Route::get('pegawai', PegawaiController::class);
+
+        // ── Event ──────────────────────────────────────────────────────────────
+        Route::prefix('events')->controller(EventController::class)->group(function () {
+            Route::get('/', 'index');
+            Route::post('/', 'store');
+            Route::post('semak-pertindihan', 'conflicts');
+            Route::get('{id}', 'show');
+            Route::put('{id}', 'update');
+            Route::post('{id}/lulus', 'approve');
+            Route::post('{id}/tolak', 'reject');
+            Route::post('{id}/batal', 'cancel');
+            Route::post('{id}/laporan', 'report');
         });
 
         Route::prefix('admin')->middleware('role:superadmin')->group(function () {
