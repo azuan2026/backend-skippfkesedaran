@@ -76,7 +76,9 @@ class Statistik
                 ->map(fn (object $r) => ['id' => (string) $r->id, 'nama' => (string) $r->nama, 'jenis' => (string) $r->jenis, 'n' => (int) $r->n])->all(),
             'inventoriPopular' => $pinjaman()->join('pinjaman_item as pi', 'pi.pinjaman_id', '=', 'p.id')
                 ->join('inventori_item as i', 'i.id', '=', 'pi.item_id')
-                ->selectRaw('i.id, i.kod, i.nama, count(distinct p.id) as n, coalesce(sum(pi.kuantiti_keluar), 0) as kuantiti')
+                // kuantiti: pukal = kuantiti_keluar; berunit = bilangan unit diimbas keluar
+                ->leftJoinSub(DB::table('pinjaman_unit')->selectRaw('pinjaman_item_id, count(*) as c')->groupBy('pinjaman_item_id'), 'pu', 'pu.pinjaman_item_id', '=', 'pi.id')
+                ->selectRaw('i.id, i.kod, i.nama, count(distinct p.id) as n, coalesce(sum(pi.kuantiti_keluar + coalesce(pu.c, 0)), 0) as kuantiti')
                 ->groupBy('i.id', 'i.kod', 'i.nama')->orderByDesc('n')->orderBy('i.nama')->limit(self::TOP)->get()
                 ->map(fn (object $r) => [
                     'id' => (string) $r->id, 'kod' => (string) $r->kod, 'nama' => (string) $r->nama,
