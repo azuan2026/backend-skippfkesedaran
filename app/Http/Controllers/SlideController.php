@@ -17,6 +17,7 @@ use App\Services\BahanStorage;
 use App\Services\PenjanaSlide;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
@@ -133,7 +134,7 @@ class SlideController extends Controller
         return $job ? response()->json(['data' => $job->toApi()]) : $this->notFound();
     }
 
-    public function download(Request $request, string $id): JsonResponse
+    public function download(Request $request, string $id): JsonResponse|RedirectResponse
     {
         $job = $this->find($request, $id);
         if (! $job) {
@@ -144,10 +145,9 @@ class SlideController extends Controller
         }
         $nama = Str::limit(preg_replace('/[\\\\\/:*?"<>|]+/', '-', $job->tajuk) ?? 'slide', 120, '').'.pptx';
 
-        return response()->json([
-            'url' => $this->storage->presignGet($job->output_key, $nama, 'application/vnd.openxmlformats-officedocument.presentationml.presentation'),
-            'namaFail' => $nama,
-        ]);
+        $url = $this->storage->presignGet($job->output_key, $nama, 'application/vnd.openxmlformats-officedocument.presentationml.presentation');
+
+        return $request->expectsJson() ? response()->json(['url' => $url, 'namaFail' => $nama]) : redirect()->away($url);
     }
 
     public function destroy(Request $request, string $id): JsonResponse
