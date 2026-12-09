@@ -9,6 +9,7 @@ use Illuminate\Database\Eloquent\Concerns\HasUlids;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Support\Carbon;
 
@@ -100,6 +101,12 @@ class Event extends Model
     public function pegawai(): BelongsToMany
     {
         return $this->belongsToMany(User::class, 'event_pegawai');
+    }
+
+    /** @return HasMany<Bahan, $this> */
+    public function bahan(): HasMany
+    {
+        return $this->hasMany(Bahan::class);
     }
 
     /** @return HasOne<EventLaporan, $this> */

@@ -13,6 +13,7 @@ use App\Http\Controllers\PegawaiController;
 use App\Http\Controllers\PinjamanController;
 use App\Http\Controllers\ReferenceController;
 use App\Http\Controllers\SkuController;
+use App\Http\Controllers\SlideController;
 use App\Http\Controllers\StatistikController;
 use App\Http\Controllers\TemplatController;
 use App\Models\RefItem;
@@ -97,6 +98,23 @@ Route::prefix('api')->group(function () {
             Route::get('sku/eksport', [StatistikController::class, 'exportSku']);
             Route::get('statistik', [StatistikController::class, 'index']);
             Route::get('statistik/eksport', [StatistikController::class, 'export']);
+        });
+
+        // ── Jana slide (Fasa 3) ─────────────────────────────────────────────────
+        Route::prefix('slide')->controller(SlideController::class)->group(function () {
+            Route::get('/', 'index');
+            Route::post('/', 'store')->middleware('throttle:10,1');
+            Route::get('event', 'events');
+            Route::post('calon', 'candidates');
+            Route::get('tema', 'theme');
+            Route::middleware('role:superadmin')->group(function () {
+                Route::put('tema', 'updateTheme');
+                Route::post('tema/logo', 'uploadLogo');
+                Route::delete('tema/logo', 'deleteLogo');
+            });
+            Route::get('{id}', 'show');
+            Route::get('{id}/muat-turun', 'download');
+            Route::delete('{id}', 'destroy');
         });
 
         // ── Pinjaman (Fasa 2) ──────────────────────────────────────────────────
