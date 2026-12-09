@@ -112,3 +112,23 @@ it('julat tidak sah & akses', function () {
     $this->actingAs($this->ali)->get('/api/sku/eksport?tahun=2026')->assertForbidden();
     $this->actingAs($this->penyelaras)->get('/api/sku/eksport?tahun=2026')->assertOk()->assertDownload('sku-2026.xlsx');
 });
+
+it('eksport Excel: teks bermula "=" kekal teks, bukan formula', function () {
+    ($this->event)('Pameran', 'Kuantan', '2026-01-15 09:00', 10);
+    Bahan::query()->update(['tajuk' => '=HYPERLINK("http://contoh.invalid","klik")']);
+    $b = ($this->bahan)('poster', '2026-01-10', tajuk: '=HYPERLINK("http://contoh.invalid","klik")');
+    DB::table('bahan_akses')->insert(['bahan_id' => $b->id, 'user_id' => $this->ali->id, 'jenis' => 'muat_turun', 'created_at' => Carbon::parse('2026-01-11 10:00', 'Asia/Kuala_Lumpur')->utc()]);
+
+    $res = $this->actingAs($this->penyelaras)->get('/api/statistik/eksport?dari=2026-01-01&hingga=2026-01-31')->assertOk();
+    $path = $res->getFile()->getPathname();
+    $zip = new ZipArchive;
+    $zip->open($path);
+    $xml = '';
+    for ($i = 0; $i < $zip->numFiles; $i++) {
+        if (str_starts_with((string) $zip->getNameIndex($i), 'xl/worksheets/')) {
+            $xml .= $zip->getFromIndex($i);
+        }
+    }
+    $zip->close();
+    expect($xml)->toContain('HYPERLINK')->not->toContain('<f>');
+});

@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Enums\UserStatus;
+use App\Models\AuditLog;
 use App\Models\Event;
 use App\Models\User;
 use App\Services\SkuKalkulator;
@@ -56,6 +57,8 @@ class StatistikController extends Controller
         $tahun = (int) substr($hingga, 0, 4);
         $this->helaianSku($xlsx, $kira, $cawangan, $tahun);
 
+        AuditLog::record($request->user()?->getAuthIdentifier(), 'statistik.eksport', 'statistik', null, ['dari' => $dari, 'hingga' => $hingga]);
+
         return $xlsx->muatTurun("statistik-kesedaran-{$dari}-hingga-{$hingga}.xlsx");
     }
 
@@ -65,6 +68,8 @@ class StatistikController extends Controller
         $tahun = (int) ($request->validate(['tahun' => ['required', 'integer', 'between:2020,2100']])['tahun']);
         $xlsx = new Xlsx;
         $this->helaianSku($xlsx, $kira, $this->cawangan($request), $tahun);
+
+        AuditLog::record($request->user()?->getAuthIdentifier(), 'sku.eksport', 'sku', null, ['tahun' => $tahun]);
 
         return $xlsx->muatTurun("sku-{$tahun}.xlsx");
     }

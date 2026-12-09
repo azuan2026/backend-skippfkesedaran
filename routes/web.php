@@ -67,7 +67,7 @@ Route::prefix('api')->group(function () {
             Route::post('{id}/batal', 'cancel');
             Route::post('{id}/laporan', 'report');
         });
-        Route::get('events/{id}/bahan.zip', BahanZipController::class);
+        Route::get('events/{id}/bahan.zip', BahanZipController::class)->middleware('throttle:berat');
 
         // ── Templat dokumen (Fasa 2) ───────────────────────────────────────────
         Route::prefix('templat')->controller(TemplatController::class)->group(function () {
@@ -95,9 +95,9 @@ Route::prefix('api')->group(function () {
             });
         });
         Route::middleware('role:penyelaras,superadmin')->group(function () {
-            Route::get('sku/eksport', [StatistikController::class, 'exportSku']);
+            Route::get('sku/eksport', [StatistikController::class, 'exportSku'])->middleware('throttle:berat');
             Route::get('statistik', [StatistikController::class, 'index']);
-            Route::get('statistik/eksport', [StatistikController::class, 'export']);
+            Route::get('statistik/eksport', [StatistikController::class, 'export'])->middleware('throttle:berat');
         });
 
         // ── Jana slide (Fasa 3) ─────────────────────────────────────────────────

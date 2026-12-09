@@ -62,6 +62,8 @@ class AuthController extends Controller
         $hdOk = $domain !== null
             && (UserProvisioner::isConsumerDomain($domain) ? ! isset($raw['hd']) : ($raw['hd'] ?? null) === $domain);
         if (! ($raw['email_verified'] ?? false) || ! UserProvisioner::isAllowedEmail($google->getEmail()) || ! $hdOk) {
+            AuditLog::record(null, 'auth.ditolak', 'session', null, ['email' => $google->getEmail(), 'sebab' => 'domain_not_allowed'], $request);
+
             return $this->toFrontend('/login?error=domain_not_allowed');
         }
 
@@ -73,6 +75,8 @@ class AuthController extends Controller
                 'google_id' => (string) $google->getId(),
             ]);
         } catch (LoginRejected $e) {
+            AuditLog::record(null, 'auth.ditolak', 'session', null, ['email' => $google->getEmail(), 'sebab' => $e->reason], $request);
+
             return $this->toFrontend('/login?error='.$e->reason);
         }
 

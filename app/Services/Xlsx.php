@@ -2,6 +2,8 @@
 
 namespace App\Services;
 
+use OpenSpout\Common\Entity\Cell;
+use OpenSpout\Common\Entity\Cell\StringCell;
 use OpenSpout\Common\Entity\Row;
 use OpenSpout\Common\Entity\Style\Style;
 use OpenSpout\Writer\XLSX\Options;
@@ -23,6 +25,20 @@ final class Xlsx
         return $this;
     }
 
+    /**
+     * Teks sentiasa ditulis sebagai sel teks: openspout menukar rentetan bermula "=" kepada formula,
+     * jadi tajuk event/bahan seperti "=HYPERLINK(...)" boleh menjadi suntikan formula (OWASP A03).
+     *
+     * @param  list<scalar|null>  $nilai
+     */
+    public static function baris(array $nilai, ?Style $gaya = null): Row
+    {
+        return new Row(array_map(
+            fn ($v) => is_string($v) ? new StringCell($v, $gaya) : Cell::fromValue($v, $gaya),
+            $nilai,
+        ));
+    }
+
     public function muatTurun(string $namaFail): BinaryFileResponse
     {
         $path = tempnam(sys_get_temp_dir(), 'xlsx');
@@ -33,7 +49,7 @@ final class Xlsx
             $sheet = $i === 0 ? $writer->getCurrentSheet() : $writer->addNewSheetAndMakeItCurrent();
             $sheet->setName($h['nama']);
             foreach ($h['baris'] as $j => $baris) {
-                $writer->addRow($j === 0 ? Row::fromValuesWithStyle($baris, $tebal) : Row::fromValues($baris));
+                $writer->addRow(self::baris($baris, $j === 0 ? $tebal : null));
             }
         }
         $writer->close();
