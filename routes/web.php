@@ -12,6 +12,7 @@ use App\Http\Controllers\MeController;
 use App\Http\Controllers\PegawaiController;
 use App\Http\Controllers\PinjamanController;
 use App\Http\Controllers\ReferenceController;
+use App\Http\Controllers\SkuController;
 use App\Http\Controllers\TemplatController;
 use App\Models\RefItem;
 use Illuminate\Support\Facades\Route;
@@ -76,6 +77,19 @@ Route::prefix('api')->group(function () {
                 Route::put('{id}', 'update');
                 Route::post('{id}/versi', 'addVersion');
                 Route::delete('{id}', 'destroy');
+            });
+        });
+
+        // ── SKU (Fasa 3) ────────────────────────────────────────────────────────
+        Route::prefix('sku')->controller(SkuController::class)->group(function () {
+            Route::get('/', 'mine');
+            Route::middleware('role:penyelaras,superadmin')->group(function () {
+                Route::get('semua', 'all');
+                Route::get('petunjuk', 'indicators');
+                Route::post('petunjuk', 'storeIndicator');
+                Route::put('petunjuk/{id}', 'updateIndicator')->whereNumber('id');
+                Route::get('sasaran', 'targets');
+                Route::put('sasaran', 'saveTargets');
             });
         });
 
