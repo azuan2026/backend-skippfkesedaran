@@ -305,10 +305,15 @@ class PenjanaSlide
         $bar->setGapWidthPercent(60);
         // PowerPoint melukis kategori bar mendatar dari bawah ke atas: terbalikkan supaya terbesar di atas
         $series = new Series($tajuk, array_map('strval', array_reverse($data ?: ['-' => 0], true)));
-        $series->setShowValue(true)->setShowSeriesName(false)->setShowCategoryName(false)->setShowLegendKey(false);
+        $series->setShowValue(true)->setShowSeriesName(false)->setShowCategoryName(false)->setShowLegendKey(false)
+            ->setLabelPosition(Series::LABEL_OUTSIDEEND);
+        $series->getFont()?->setName(self::FONT)->setSize(11)->setColor(new Color(self::TEKS));
         $series->getFill()->setFillType(Fill::FILL_SOLID)->setStartColor(new Color($this->aksen))->setEndColor(new Color($this->aksen));
         $bar->addSeries($series);
         $c->getPlotArea()->setType($bar);
+        // Nilai sudah dilabel pada bar: paksi nilai disembunyikan; tiada tajuk paksi
+        $c->getPlotArea()->getAxisX()->setTitle('')->getFont()?->setName(self::FONT)->setSize(11)->setColor(new Color(self::TEKS));
+        $c->getPlotArea()->getAxisY()->setTitle('')->setIsVisible(false);
     }
 
     /** @param list<array{0: string, 1: int, 2: int}> $fail [laluan, lebar, tinggi] */
