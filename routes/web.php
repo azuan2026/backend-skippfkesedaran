@@ -13,6 +13,7 @@ use App\Http\Controllers\PegawaiController;
 use App\Http\Controllers\PinjamanController;
 use App\Http\Controllers\ReferenceController;
 use App\Http\Controllers\SkuController;
+use App\Http\Controllers\StatistikController;
 use App\Http\Controllers\TemplatController;
 use App\Models\RefItem;
 use Illuminate\Support\Facades\Route;
@@ -91,6 +92,11 @@ Route::prefix('api')->group(function () {
                 Route::get('sasaran', 'targets');
                 Route::put('sasaran', 'saveTargets');
             });
+        });
+        Route::middleware('role:penyelaras,superadmin')->group(function () {
+            Route::get('sku/eksport', [StatistikController::class, 'exportSku']);
+            Route::get('statistik', [StatistikController::class, 'index']);
+            Route::get('statistik/eksport', [StatistikController::class, 'export']);
         });
 
         // ── Pinjaman (Fasa 2) ──────────────────────────────────────────────────
