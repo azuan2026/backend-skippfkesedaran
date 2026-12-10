@@ -181,9 +181,11 @@ class PenjanaSlide
 
         $ikutJenis = $events->groupBy(fn (Event $e) => $e->jenisEvent->nama ?? 'Lain-lain')->map->count()->sortDesc();
         $pesertaDaerah = $events->groupBy(fn (Event $e) => $e->daerah->nama ?? '-')
-            ->map(fn (Collection $c) => (int) $c->sum(fn (Event $e) => $e->laporan->peserta_sebenar ?? 0))->sortDesc()->take(8);
+            ->map(fn (Collection $c) => (int) $c->sum(fn (Event $e) => $e->laporan->peserta_sebenar ?? 0))->sortDesc();
+        $tajukDaerah = $pesertaDaerah->count() > 8 ? 'Peserta ikut daerah (8 teratas)' : 'Peserta ikut daerah';
+        $pesertaDaerah = $pesertaDaerah->take(8);
         $this->carta($s, 'Event ikut jenis', $ikutJenis->all(), 40, 190, 430, 300);
-        $this->carta($s, 'Peserta ikut daerah', $pesertaDaerah->all(), 490, 190, 430, 300);
+        $this->carta($s, $tajukDaerah, $pesertaDaerah->all(), 490, 190, 430, 300);
     }
 
     /** @param Collection<int, Bahan> $bahan */
@@ -201,8 +203,11 @@ class PenjanaSlide
         $y = 95;
         foreach ($butiran as [$label, $nilai]) {
             $this->teks($s, [$label], 40, $y, 420, 18, 10, self::SENYAP);
-            $this->teks($s, [mb_strimwidth($nilai, 0, 70, '…')], 40, $y + 15, 420, 26, 14, self::TEKS, bold: $label === 'Tarikh');
-            $y += 48;
+            // ~44 aksara sebaris pada 14pt dalam 420pt; maks 2 baris, kotak seterusnya dianjak ke bawah
+            $nilai = mb_strimwidth($nilai, 0, 88, '…');
+            $baris = mb_strlen($nilai) > 44 ? 2 : 1;
+            $this->teks($s, [$nilai], 40, $y + 15, 420, 22 * $baris + 4, 14, self::TEKS, bold: $label === 'Tarikh');
+            $y += 48 + ($baris - 1) * 20;
         }
         if ($e->laporan?->ringkasan) {
             $this->teks($s, [mb_strimwidth(preg_replace('/\s+/', ' ', $e->laporan->ringkasan) ?? '', 0, 260, '…')], 40, $y + 4, 420, 110, 11, self::TEKS);
