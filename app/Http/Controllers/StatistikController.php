@@ -6,6 +6,7 @@ use App\Enums\UserStatus;
 use App\Models\AuditLog;
 use App\Models\Event;
 use App\Models\User;
+use App\Services\KuotaStoran;
 use App\Services\SkuKalkulator;
 use App\Services\Statistik;
 use App\Services\Xlsx;
@@ -20,6 +21,12 @@ class StatistikController extends Controller
     private const JENIS_BAHAN = ['poster' => 'Poster', 'gambar' => 'Gambar', 'video' => 'Video', 'dokumen' => 'Dokumen'];
 
     public function __construct(private Statistik $statistik) {}
+
+    /** Penggunaan storan fail (+ backup) berbanding had kuota. */
+    public function storan(KuotaStoran $kuota): JsonResponse
+    {
+        return response()->json(['data' => $kuota->ringkasan()]);
+    }
 
     public function index(Request $request): JsonResponse
     {

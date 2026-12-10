@@ -5,6 +5,7 @@ use App\Enums\PinjamanStatus;
 use App\Models\AuditLog;
 use App\Models\Bahan;
 use App\Models\Pinjaman;
+use App\Models\SlideJob;
 use App\Services\BahanStorage;
 use App\Services\Pemberitahu;
 use Illuminate\Support\Facades\Artisan;
@@ -29,6 +30,21 @@ Artisan::command('bahan:bersih-draf', function (BahanStorage $storage) {
         });
     $this->info("{$n} draf dibuang.");
 })->purpose('Buang draf bahan yang upload-nya tidak siap');
+
+/*
+| Fail slide (.pptx) yang dijana dibuang selepas config('bahan.slide_simpan_hari') untuk jimat storan;
+| pengguna boleh menjana semula bila-bila masa.
+*/
+Artisan::command('slide:bersih', function (BahanStorage $storage) {
+    $n = 0;
+    SlideJob::query()->where('created_at', '<', now()->subDays((int) config('bahan.slide_simpan_hari')))
+        ->each(function (SlideJob $j) use ($storage, &$n) {
+            $storage->delete([$j->output_key]);
+            $j->delete();
+            $n++;
+        });
+    $this->info("{$n} slide lama dibuang.");
+})->purpose('Buang fail slide yang dijana melebihi tempoh simpanan');
 
 Artisan::command('bahan:sedia-bucket {--origin=* : Origin frontend dibenarkan (lalai FRONTEND_URL)}', function (BahanStorage $storage) {
     $origins = $this->option('origin') ?: [rtrim((string) config('app.frontend_url'), '/')];
@@ -67,5 +83,6 @@ Artisan::command('notifikasi:harian', function (Pemberitahu $p) {
 })->purpose('Emel peringatan event, laporan tertunggak & pinjaman lewat');
 
 Schedule::command('bahan:bersih-draf')->dailyAt('03:00');
+Schedule::command('slide:bersih')->dailyAt('03:10');
 Schedule::command('pinjaman:semak-lewat')->hourly()->withoutOverlapping();
 Schedule::command('notifikasi:harian')->dailyAt('08:00')->timezone('Asia/Kuala_Lumpur')->withoutOverlapping();

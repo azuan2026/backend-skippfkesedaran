@@ -24,10 +24,16 @@ run() {
   if ada_r2; then
     s3 cp "$f" "s3://$BACKUP_BUCKET/db/$(basename "$f")"
     echo "[backup] dimuat naik ke r2://$BACKUP_BUCKET/db/"
-    if [ -n "${AWS_BUCKET:-}" ]; then
+    # BACKUP_MEDIA: semua (lalai) | tanpa-video (jimat storan: video tidak disalin) | tiada
+    mod="${BACKUP_MEDIA:-semua}"
+    if [ -n "${AWS_BUCKET:-}" ] && [ "$mod" != "tiada" ]; then
       # Salinan media (tokokan): fail yang dipadam dalam aplikasi kekal dalam backup
-      s3 sync "s3://$AWS_BUCKET" "s3://$BACKUP_BUCKET/media/"
-      echo "[backup] media disegerakkan ke r2://$BACKUP_BUCKET/media/"
+      if [ "$mod" = "tanpa-video" ]; then
+        s3 sync "s3://$AWS_BUCKET" "s3://$BACKUP_BUCKET/media/"           --exclude "*.mp4" --exclude "*.mov" --exclude "*.webm" --exclude "*.mkv" --exclude "*.3gp" --exclude "slide/*"
+      else
+        s3 sync "s3://$AWS_BUCKET" "s3://$BACKUP_BUCKET/media/"
+      fi
+      echo "[backup] media ($mod) disegerakkan ke r2://$BACKUP_BUCKET/media/"
     fi
   else
     echo "[backup] AMARAN: kunci R2 belum diisi, backup hanya disimpan setempat"

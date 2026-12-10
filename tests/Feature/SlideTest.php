@@ -10,6 +10,7 @@ use App\Models\SlideJob;
 use App\Models\User;
 use App\Notifications\SlideSiap;
 use App\Services\BahanStorage;
+use App\Services\KuotaStoran;
 use App\Services\PenjanaSlide;
 use Database\Seeders\ReferenceSeeder;
 use Illuminate\Http\UploadedFile;
@@ -207,4 +208,23 @@ it('had serentak & pengesahan', function () {
         $this->actingAs($this->ali)->postJson('/api/slide', ['tajuk' => 'T', 'mod' => 'event', 'eventIds' => [$e->id]])->assertStatus(202);
     }
     $this->actingAs($this->ali)->postJson('/api/slide', ['tajuk' => 'T', 'mod' => 'event', 'eventIds' => [$e->id]])->assertStatus(429);
+});
+
+it('slide:bersih buang fail slide melebihi tempoh simpanan; slide tidak disimpan bila storan penuh', function () {
+    $lama = SlideJob::create(['cawangan_id' => $this->ali->cawangan_id, 'user_id' => $this->ali->id, 'tajuk' => 'Lama', 'parameter' => [], 'status' => 'siap', 'output_key' => 'slide/lama.pptx']);
+    $lama->forceFill(['created_at' => now()->subDays(31)])->save();
+    $baru = SlideJob::create(['cawangan_id' => $this->ali->cawangan_id, 'user_id' => $this->ali->id, 'tajuk' => 'Baru', 'parameter' => [], 'status' => 'siap', 'output_key' => 'slide/baru.pptx']);
+    $this->storage->objects += ['slide/lama.pptx' => 'x', 'slide/baru.pptx' => 'y'];
+
+    $this->artisan('slide:bersih')->expectsOutput('1 slide lama dibuang.')->assertSuccessful();
+    expect(SlideJob::find($lama->id))->toBeNull()->and(SlideJob::find($baru->id))->not->toBeNull();
+    expect($this->storage->objects)->not->toHaveKey('slide/lama.pptx')->toHaveKey('slide/baru.pptx');
+
+    // Storan penuh: job gagal dengan mesej jelas, tiada fail dimuat naik
+    config(['bahan.kuota_gb' => 1 / 1024 ** 3]);
+    KuotaStoran::lupakan();
+    ($this->event)('Ceramah Kuantan', '2026-11-03 09:00');
+    $id = $this->actingAs($this->ali)->postJson('/api/slide', ['mod' => 'julat', 'dari' => '2026-11-01', 'hingga' => '2026-11-30', 'tajuk' => 'Penuh'])->assertAccepted()->json('data.id');
+    $job = jalankanSlide($id);
+    expect($job->status)->toBe('gagal')->and($job->ralat)->toContain('Storan platform penuh')->and($job->output_key)->toBeNull();
 });

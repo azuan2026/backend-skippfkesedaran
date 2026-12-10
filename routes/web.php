@@ -98,6 +98,7 @@ Route::prefix('api')->group(function () {
             Route::get('sku/eksport', [StatistikController::class, 'exportSku'])->middleware('throttle:berat');
             Route::get('statistik', [StatistikController::class, 'index']);
             Route::get('statistik/eksport', [StatistikController::class, 'export'])->middleware('throttle:berat');
+            Route::get('storan', [StatistikController::class, 'storan']);
         });
 
         // ── Jana slide (Fasa 3) ─────────────────────────────────────────────────

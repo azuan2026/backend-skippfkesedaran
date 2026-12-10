@@ -46,7 +46,12 @@
     "AWS_DEFAULT_REGION": "auto",
     "AWS_USE_PATH_STYLE_ENDPOINT": "true",
     "AWS_BUCKET": "skippf-bahan-prod",
-    "BACKUP_BUCKET": "skippf-backup-prod"
+    "BACKUP_BUCKET": "skippf-backup-prod",
+    // Kekal bawah had percuma R2 10 GB (jumlah akaun): kuota bucket fail + backup, video tidak dibackup
+    "STORAN_KUOTA_GB": "9.5",
+    "BACKUP_MEDIA": "tanpa-video",
+    "BAHAN_HAD_VIDEO_MB": "500",
+    "SLIDE_SIMPAN_HARI": "30"
   },
   "secrets": {
     "required": [

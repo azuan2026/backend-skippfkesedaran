@@ -108,6 +108,7 @@ class BahanStorage
                 $parts,
             )],
         ]);
+        KuotaStoran::lupakan();
     }
 
     public function abortMultipart(string $key, string $uploadId): void
@@ -182,6 +183,20 @@ class BahanStorage
         $this->server()->putObject([
             'Bucket' => $this->bucket(), 'Key' => $key, 'SourceFile' => $path, 'ContentType' => $mime,
         ]);
+        KuotaStoran::lupakan();
+    }
+
+    /** Jumlah saiz semua objek dalam bucket (lalai: bucket fail). */
+    public function jumlahSaiz(?string $bucket = null): int
+    {
+        $n = 0;
+        foreach ($this->server()->getPaginator('ListObjectsV2', ['Bucket' => $bucket ?? $this->bucket()]) as $page) {
+            foreach ($page['Contents'] ?? [] as $o) {
+                $n += (int) $o['Size'];
+            }
+        }
+
+        return $n;
     }
 
     /** @param list<string|null> $keys */
@@ -195,6 +210,7 @@ class BahanStorage
             'Bucket' => $this->bucket(),
             'Delete' => ['Objects' => array_map(fn ($k) => ['Key' => $k], $keys), 'Quiet' => true],
         ]);
+        KuotaStoran::lupakan();
     }
 
     /**

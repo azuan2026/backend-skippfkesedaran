@@ -14,6 +14,7 @@ use App\Models\SlideTema;
 use App\Models\User;
 use App\Notifications\Masa;
 use App\Services\BahanStorage;
+use App\Services\KuotaStoran;
 use App\Services\PenjanaSlide;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
@@ -23,6 +24,7 @@ use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
 
 /** Jana slide pembentangan .pptx (Fasa 3) & tema slide. */
 class SlideController extends Controller
@@ -204,6 +206,9 @@ class SlideController extends Controller
             'logo.mimes' => 'Logo mesti PNG atau JPG.', 'logo.max' => 'Logo maksimum 2 MB.',
         ]);
         $file = $request->file('logo');
+        if ($penuh = app(KuotaStoran::class)->semak((int) $file->getSize())) {
+            throw ValidationException::withMessages(['logo' => $penuh]);
+        }
         $tema = SlideTema::untuk($this->cawangan($request));
         $ext = $file->guessExtension() === 'png' ? 'png' : 'jpg';
         $key = "tema/{$tema->cawangan_id}/logo-".Str::ulid().".{$ext}";

@@ -6,6 +6,7 @@ use App\Models\SlideJob;
 use App\Notifications\Notifikasi;
 use App\Notifications\SlideSiap;
 use App\Services\BahanStorage;
+use App\Services\KuotaStoran;
 use App\Services\PenjanaSlide;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Queue\Queueable;
@@ -40,6 +41,11 @@ class JanaSlide implements ShouldQueue
 
         try {
             ['path' => $path, 'slides' => $slides] = $penjana->jana($job, $dir);
+            if (! app(KuotaStoran::class)->bolehMuat((int) filesize($path))) {
+                $job->update(['status' => 'gagal', 'ralat' => 'Storan platform penuh: slide tidak dapat disimpan. Hubungi superadmin untuk kosongkan ruang.', 'selesai_pada' => now()]);
+
+                return;
+            }
             $key = "slide/{$job->id}.pptx";
             $storage->upload($path, $key, 'application/vnd.openxmlformats-officedocument.presentationml.presentation');
             $job->update([

@@ -43,6 +43,17 @@ Pengguna ──HTTPS──▶ Worker frontend "skippf-kesedaran-prod" (Next.js/O
 
 **Jumlah ±USD 11–13 (±RM 50–60).** Untuk jimat, tetapkan `CONTAINER_INSTANCE=basic` (1 GiB). Sesuai jika proses video jarang.
 
+## Had storan 10 GB (had percuma R2, jumlah seluruh akaun)
+
+- `STORAN_KUOTA_GB=9.5`: platform mengira saiz sebenar `skippf-bahan-prod` + `skippf-backup-prod`, campur draf yang sedang dimuat naik.
+  - Muat naik yang akan melebihi had ditolak dengan mesej jelas. Ini meliputi bahan, templat, gambar inventori, logo dan output slide.
+  - Penggunaan dipaparkan di halaman **Statistik** untuk penyelaras dan superadmin, dengan amaran pada 80% dan 95%.
+- `BACKUP_MEDIA=tanpa-video`: backup media tidak menyalin video dan slide, supaya fail besar tak dikira dua kali. Gambar, poster, dokumen dan templat tetap dibackup.
+- `BAHAN_HAD_VIDEO_MB=500`: had saiz setiap video. Lalai staging 2048.
+- `SLIDE_SIMPAN_HARI=30`: fail slide yang dijana dibuang selepas 30 hari, dan boleh dijana semula.
+- Backup DB (pg_dump) disimpan 30 hari (lifecycle). Saiznya kecil (< 1 MB setiap satu pada saiz semasa).
+- Bucket staging berada dalam akaun yang sama. Saiznya kini < 1 MB, tetapi pastikan ia kekal kecil.
+
 ## Persediaan sekali (go-live)
 
 Tanda ✋ = perlu dibuat oleh pemilik akaun.

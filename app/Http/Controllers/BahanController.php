@@ -14,6 +14,7 @@ use App\Models\User;
 use App\Notifications\KeputusanSemakan;
 use App\Notifications\Notifikasi;
 use App\Services\BahanStorage;
+use App\Services\KuotaStoran;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -126,6 +127,9 @@ class BahanController extends Controller
         }
         if ($size > $jenis->maxBytes()) {
             return $this->invalid('fail.saiz', sprintf('Saiz fail melebihi had %d MB.', $jenis->maxBytes() / 1048576));
+        }
+        if ($penuh = app(KuotaStoran::class)->semak($size)) {
+            return $this->invalid('fail.saiz', $penuh);
         }
         $eventError = $this->checkEvent($data['eventId'] ?? null, $me);
         if ($eventError) {

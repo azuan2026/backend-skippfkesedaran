@@ -109,6 +109,18 @@ class FakeBahanStorage extends BahanStorage
         }
     }
 
+    /** @var array<string, int> saiz bucket lain (cth. backup) */
+    public array $saizBucketLain = [];
+
+    public function jumlahSaiz(?string $bucket = null): int
+    {
+        if ($bucket !== null && $bucket !== $this->bucket()) {
+            return $this->saizBucketLain[$bucket] ?? 0;
+        }
+
+        return array_sum(array_map('strlen', $this->objects));
+    }
+
     // ── Bantuan ujian: simulasi pelayar memuat naik ─────────────────────────────
 
     public function put(string $key, string $data): void

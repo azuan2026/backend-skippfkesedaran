@@ -49,4 +49,12 @@ return [
 
     // Draf yang upload-nya tak siap dibuang selepas tempoh ini (jam).
     'draf_luput_jam' => 72,
+
+    // Had jumlah storan dalam GB (bucket fail + bucket backup). 0 = tiada had.
+    // Production: 9.5 supaya jumlah akaun R2 kekal bawah had percuma 10 GB.
+    'kuota_gb' => (float) env('STORAN_KUOTA_GB', 0),
+    'backup_bucket' => env('BACKUP_BUCKET'),
+
+    // Fail slide (.pptx) dijana dibuang selepas tempoh ini (boleh dijana semula)
+    'slide_simpan_hari' => (int) env('SLIDE_SIMPAN_HARI', 30),
 ];

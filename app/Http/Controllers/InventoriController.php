@@ -12,6 +12,7 @@ use App\Models\InventoriUnit;
 use App\Models\KategoriInventori;
 use App\Models\User;
 use App\Services\BahanStorage;
+use App\Services\KuotaStoran;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -308,6 +309,9 @@ class InventoriController extends Controller
         $mime = (string) (new \finfo(FILEINFO_MIME_TYPE))->file($path);
         if (! in_array($mime, config('inventori.gambar_mime'), true)) {
             return $this->invalid('gambar', 'Format gambar tidak disokong (JPG, PNG atau WEBP sahaja).');
+        }
+        if ($penuh = app(KuotaStoran::class)->semak((int) $file->getSize())) {
+            return $this->invalid('gambar', $penuh);
         }
 
         $dir = sys_get_temp_dir().'/inv-'.Str::random(12);

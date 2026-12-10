@@ -9,6 +9,7 @@ use App\Models\Templat;
 use App\Models\TemplatVersi;
 use App\Models\User;
 use App\Services\BahanStorage;
+use App\Services\KuotaStoran;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -204,6 +205,9 @@ class TemplatController extends Controller
             $msg = 'Format fail tidak disokong. Dibenarkan: '.strtoupper(implode(', ', $allowed)).'.';
 
             return response()->json(['message' => $msg, 'errors' => ['fail' => [$msg]]], 422);
+        }
+        if ($penuh = app(KuotaStoran::class)->semak((int) $file->getSize())) {
+            return response()->json(['message' => $penuh, 'errors' => ['fail' => [$penuh]]], 422);
         }
 
         return null;

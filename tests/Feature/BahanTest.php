@@ -8,6 +8,7 @@ use App\Models\Bahan;
 use App\Models\Event;
 use App\Models\User;
 use App\Services\BahanStorage;
+use App\Services\KuotaStoran;
 use Database\Seeders\ReferenceSeeder;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Queue;
@@ -334,4 +335,31 @@ it('tetapan upload: had saiz & jenis fail', function () {
     $this->actingAs($this->ali)->getJson('/api/bahan/tetapan')->assertOk()
         ->assertJsonPath('data.video.hadSaiz', 2048 * 1024 * 1024)
         ->assertJsonPath('data.gambar.mime.image/jpeg', 'jpg');
+});
+
+it('kuota storan: muat naik ditolak bila jumlah (bucket fail + backup + draf) melebihi had', function () {
+    config(['bahan.kuota_gb' => 10_000 / 1024 ** 3, 'bahan.backup_bucket' => 'backup']); // had 10,000 bait
+    $this->storage->put('lama.jpg', str_repeat('x', 4000));
+    $this->storage->saizBucketLain['backup'] = 2000;
+    KuotaStoran::lupakan();
+
+    // 4000 + 2000 + 5000 > 10,000
+    $this->actingAs($this->ali)->postJson('/api/bahan', ($this->payload)(['fail' => ['saiz' => 5000]]))
+        ->assertUnprocessable()->assertJsonValidationErrors(['fail.saiz'])
+        ->assertSee('Storan platform hampir penuh');
+
+    // 3000 muat; draf yang sedang dimuat naik dikira sebagai tempahan
+    $this->actingAs($this->ali)->postJson('/api/bahan', ($this->payload)(['fail' => ['saiz' => 3000]]))->assertCreated();
+    $this->actingAs($this->ali)->postJson('/api/bahan', ($this->payload)(['fail' => ['saiz' => 2000]]))
+        ->assertUnprocessable()->assertJsonValidationErrors(['fail.saiz']);
+
+    // Ringkasan: penyelaras sahaja
+    $this->actingAs($this->ali)->getJson('/api/storan')->assertForbidden();
+    $this->actingAs($this->penyelaras)->getJson('/api/storan')->assertOk()
+        ->assertJsonPath('data.guna', 6000)->assertJsonPath('data.tempahan', 3000)
+        ->assertJsonPath('data.had', 10_000)->assertJsonPath('data.peratus', 90);
+
+    // Tiada had (lalai)
+    config(['bahan.kuota_gb' => 0]);
+    $this->actingAs($this->ali)->postJson('/api/bahan', ($this->payload)(['fail' => ['saiz' => 5000]]))->assertCreated();
 });

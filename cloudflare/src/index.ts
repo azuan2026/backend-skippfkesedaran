@@ -121,7 +121,7 @@ export class Backend extends DurableObject<Env> {
     await this.pastikanSedia();
     const tugas: string[][] = [["php", "artisan", "pinjaman:semak-lewat"]];
     if (jamMyt === 8) tugas.push(["php", "artisan", "notifikasi:harian"]);
-    if (jamMyt === 3) tugas.push(["php", "artisan", "bahan:bersih-draf"], ["backup", "once"]);
+    if (jamMyt === 3) tugas.push(["php", "artisan", "bahan:bersih-draf"], ["php", "artisan", "slide:bersih"], ["backup", "once"]);
     const log: string[] = [];
     for (const t of tugas) {
       try {
