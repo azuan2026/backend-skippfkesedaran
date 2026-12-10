@@ -1,0 +1,9 @@
+# Salin ke .dev.vars untuk `pnpm dev` (setempat).
+APP_ENV=local
+FRONTEND_URL=http://localhost:3000
+SESSION_SECURE_COOKIE=false
+DEV_LOGIN=true
+ALLOWED_EMAIL_DOMAINS=moh.gov.my
+SUPERADMIN_EMAILS=
+GOOGLE_CLIENT_ID=
+GOOGLE_CLIENT_SECRET=

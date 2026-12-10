@@ -1,0 +1,37 @@
+import { Hono } from "hono";
+import { googleSebenar, type KlienGoogle } from "./lib/google";
+import { RalatHttp } from "./lib/http";
+import type { AppEnv } from "./lib/jenis";
+import { csrf, muatSesi } from "./lib/sesi";
+import { laluanAuth } from "./routes/auth";
+import { laluanAdminPengguna, laluanAuditLog, laluanMe, laluanPegawai } from "./routes/pengguna";
+import { laluanRujukan } from "./routes/rujukan";
+
+export type Kebergantungan = { google: KlienGoogle };
+
+/** Bina aplikasi API. Kontrak laluan & JSON sama dengan backend Laravel (frontend tidak perlu berubah). */
+export function buatApp(dep: Kebergantungan = { google: googleSebenar }) {
+  const app = new Hono<AppEnv>();
+
+  app.get("/up", (c) => c.text("OK"));
+  app.get("/api/health", (c) => c.json({ ok: true }));
+
+  const api = new Hono<AppEnv>();
+  // Login dev dipanggil terus oleh ujian E2E (tanpa Sec-Fetch-Site). Laluan ini 404 dalam production.
+  api.use(muatSesi, csrf(["/api/auth/dev-login"]));
+  api.route("/auth", laluanAuth(dep.google));
+  api.route("/me", laluanMe);
+  api.route("/pegawai", laluanPegawai);
+  api.route("/ref", laluanRujukan);
+  api.route("/admin/users", laluanAdminPengguna);
+  api.route("/admin/audit-logs", laluanAuditLog);
+  app.route("/api", api);
+
+  app.notFound((c) => c.json({ message: "Not Found" }, 404));
+  app.onError((e, c) => {
+    if (e instanceof RalatHttp) return c.json(e.body, e.status as 400);
+    console.error(e);
+    return c.json({ message: "Server Error" }, 500);
+  });
+  return app;
+}

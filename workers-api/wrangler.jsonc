@@ -1,0 +1,43 @@
+// API Platform Bahan Kesedaran — Cloudflare Workers (pelan percuma) + D1 + R2.
+// Tiada URL awam: hanya Worker frontend memanggilnya melalui service binding BACKEND.
+// Lalai = staging; `--env production` = teamedia.pautanfarmasi.my.
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "skippf-api-staging",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-12-01",
+  "workers_dev": false,
+  "preview_urls": false,
+  "observability": { "enabled": true },
+  "vars": {
+    "APP_ENV": "staging",
+    "FRONTEND_URL": "https://skippf-kesedaran.misi-tobats.workers.dev",
+    "ALLOWED_EMAIL_DOMAINS": "moh.gov.my",
+    "DEFAULT_CAWANGAN_ID": "cpf-pahang",
+    "SESSION_LIFETIME_MIN": "480",
+    "SESSION_SECURE_COOKIE": "true",
+    "DEV_LOGIN": "false"
+  },
+  "d1_databases": [
+    { "binding": "DB", "database_name": "skippf-staging", "database_id": "00000000-0000-0000-0000-000000000000", "migrations_dir": "migrations" }
+  ],
+  "secrets": { "required": ["GOOGLE_CLIENT_ID", "GOOGLE_CLIENT_SECRET", "SUPERADMIN_EMAILS"] },
+  "env": {
+    "production": {
+      "name": "skippf-api",
+      "vars": {
+        "APP_ENV": "production",
+        "FRONTEND_URL": "https://teamedia.pautanfarmasi.my",
+        "ALLOWED_EMAIL_DOMAINS": "moh.gov.my",
+        "DEFAULT_CAWANGAN_ID": "cpf-pahang",
+        "SESSION_LIFETIME_MIN": "480",
+        "SESSION_SECURE_COOKIE": "true",
+        "DEV_LOGIN": "false"
+      },
+      "d1_databases": [
+        { "binding": "DB", "database_name": "skippf-prod", "database_id": "00000000-0000-0000-0000-000000000000", "migrations_dir": "migrations" }
+      ],
+      "secrets": { "required": ["GOOGLE_CLIENT_ID", "GOOGLE_CLIENT_SECRET", "SUPERADMIN_EMAILS"] }
+    }
+  }
+}
