@@ -43,6 +43,7 @@
     "CACHE_STORE": "database",
     "MAIL_MAILER": "log",
     "DEV_LOGIN": "false",
+    "DEFAULT_CAWANGAN_ID": "cpf-pahang",
     "AWS_DEFAULT_REGION": "auto",
     "AWS_USE_PATH_STYLE_ENDPOINT": "true",
     "AWS_BUCKET": "skippf-bahan-prod",
@@ -64,7 +65,6 @@
       "GOOGLE_CLIENT_SECRET",
       "ALLOWED_EMAIL_DOMAINS",
       "SUPERADMIN_EMAILS",
-      "DEFAULT_CAWANGAN_ID",
       "AWS_ACCESS_KEY_ID",
       "AWS_SECRET_ACCESS_KEY",
       "AWS_ENDPOINT"
