@@ -113,12 +113,12 @@ it('laporan bulanan ≥ 10 event dijana < 1 minit: tajuk, carta native, slide ev
     expect($job->status)->toBe('siap', (string) $job->ralat)
         ->and($saat)->toBeLessThan(60)
         ->and($job->parameter['eventIds'])->toHaveCount(12)
-        // tajuk + ringkasan + 12 event (pilihan automatik: 4 gambar pertama setiap event, tiada galeri)
-        ->and($job->bilangan_slide)->toBe(14);
+        // tajuk + ringkasan + senarai (2 halaman) + 12 event + penutup (pilihan automatik: 4 gambar setiap event)
+        ->and($job->bilangan_slide)->toBe(17);
     $files = bukaPptx($this->storage->objects[$job->output_key]);
     expect(collect($files)->keys()->filter(fn ($k) => str_starts_with($k, 'ppt/charts/chart'))->count())->toBe(2);
     $slides = collect($files)->filter(fn ($v, $k) => preg_match('#^ppt/slides/slide\d+\.xml$#', $k));
-    expect($slides)->toHaveCount(14);
+    expect($slides)->toHaveCount(17);
     $semua = $slides->implode('');
     expect($semua)->toContain('Laporan Aktiviti Kesedaran November 2026')
         ->toContain('Pameran Farmasi 12')->toContain('Dewan Orang Ramai, Bentong')->not->toContain('Belum lapor')->not->toContain('Bulan lain');
@@ -159,7 +159,7 @@ it('pilih event & gambar tertentu; video kecil dibenam dengan poster, video besa
     ])->assertStatus(202);
     $job = jalankanSlide($res->json('data.id'));
     expect($job->status)->toBe('siap', (string) $job->ralat)
-        ->and($job->bilangan_slide)->toBe(4); // tajuk + event + 2 video (tiada ringkasan untuk 1 event)
+        ->and($job->bilangan_slide)->toBe(5); // tajuk + event + 2 video + penutup (tiada ringkasan/senarai untuk 1 event)
 
     $files = bukaPptx($this->storage->objects[$job->output_key]);
     expect(collect($files)->keys()->filter(fn ($k) => str_ends_with($k, '.mp4')))->toHaveCount(1);
@@ -171,8 +171,8 @@ it('pilih event & gambar tertentu; video kecil dibenam dengan poster, video besa
         ->and($files)->toHaveKey('ppt/media/poster-1.jpg');
     $semua = collect($files)->filter(fn ($x, $k) => str_starts_with($k, 'ppt/slides/slide'))->implode('');
     expect($semua)->toContain('Video melebihi 50 MB')->toContain("/bahan/{$besar->id}");
-    // Gambar yang tidak dipilih tidak dimasukkan: 1 gambar + 2 poster video
-    expect(collect($files)->keys()->filter(fn ($k) => preg_match('#^ppt/media/.*\.(jpg|png)$#', $k)))->toHaveCount(3);
+    // Gambar yang tidak dipilih tidak dimasukkan: 1 gambar dipilih (kolaj tajuk + panel event, dipotong berbeza) + 2 poster video
+    expect(collect($files)->keys()->filter(fn ($k) => preg_match('#^ppt/media/.*\.(jpg|png)$#', $k)))->toHaveCount(4);
 
     // Event cadangan (belum diluluskan) tidak boleh dijadikan slide
     $this->actingAs($this->abu)->postJson('/api/slide', ['tajuk' => 'x', 'mod' => 'event', 'eventIds' => [$cadangan->id]])
@@ -196,7 +196,7 @@ it('tema slide: superadmin urus warna & logo; pegawai hanya baca; tema digunakan
     $res = $this->actingAs($this->ali)->postJson('/api/slide', ['tajuk' => 'T', 'mod' => 'event', 'eventIds' => [$e->id]])->assertStatus(202);
     $job = jalankanSlide($res->json('data.id'));
     $files = bukaPptx($this->storage->objects[$job->output_key]);
-    expect($files['ppt/slides/slide1.xml'])->toContain('112233')->toContain('JKN Pahang')->toContain('<p:pic>');
+    expect($files['ppt/slides/slide1.xml'])->toContain('112233')->toContain('JKN PAHANG')->toContain('<p:pic>');
 });
 
 it('had serentak & pengesahan', function () {
