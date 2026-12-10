@@ -8,6 +8,7 @@ use App\Models\Pinjaman;
 use App\Services\BahanStorage;
 use App\Services\Pemberitahu;
 use Illuminate\Support\Facades\Artisan;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schedule;
 
 /*
@@ -51,6 +52,14 @@ Artisan::command('pinjaman:semak-lewat', function () {
     $sent = app(Pemberitahu::class)->pinjamanLewat();
     $this->info("{$n} pinjaman ditanda lewat. {$sent} emel dihantar.");
 })->purpose('Tanda pinjaman lewat dipulangkan & maklumkan pemohon/Pengurus Stor');
+
+/*
+| Bilangan job belum selesai (semua connection queue guna jadual `jobs`). Worker Cloudflare
+| menyemak ini supaya container tidak ditidurkan semasa job (cth. proses video) masih berjalan.
+*/
+Artisan::command('antrian:baki', function () {
+    $this->line((string) DB::table((string) config('queue.connections.database.table', 'jobs'))->count());
+})->purpose('Bilangan job queue yang belum selesai');
 
 Artisan::command('notifikasi:harian', function (Pemberitahu $p) {
     $r = $p->harian();

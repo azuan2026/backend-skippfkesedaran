@@ -8,3 +8,4 @@ storage/framework/views/*
 tests
 node_modules
 .env.*
+cloudflare

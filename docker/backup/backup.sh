@@ -18,7 +18,7 @@ s3() { aws s3 "$@" --endpoint-url "$AWS_ENDPOINT" --region auto --only-show-erro
 run() {
   ts=$(date -u +%Y%m%dT%H%M%SZ)
   f="/backups/skippf-$ts.dump"
-  pg_dump -h "$DB_HOST" -U "$DB_USERNAME" -d "$DB_DATABASE" -Fc -f "$f.tmp"
+  pg_dump -h "$DB_HOST" -p "${DB_PORT:-5432}" -U "$DB_USERNAME" -d "$DB_DATABASE" -Fc -f "$f.tmp"
   mv "$f.tmp" "$f"
   echo "[backup] $(date -u +%FT%TZ) $f ($(du -h "$f" | cut -f1))"
   if ada_r2; then
@@ -36,9 +36,9 @@ run() {
 }
 
 kiraan() { # $1 = nama DB → "jadual kiraan" disusun
-  for t in $(psql -h "$DB_HOST" -U "$DB_USERNAME" -d "$1" -Atc \
+  for t in $(psql -h "$DB_HOST" -p "${DB_PORT:-5432}" -U "$DB_USERNAME" -d "$1" -Atc \
     "select tablename from pg_tables where schemaname='public' order by 1"); do
-    echo "$t $(psql -h "$DB_HOST" -U "$DB_USERNAME" -d "$1" -Atc "select count(*) from \"$t\"")"
+    echo "$t $(psql -h "$DB_HOST" -p "${DB_PORT:-5432}" -U "$DB_USERNAME" -d "$1" -Atc "select count(*) from \"$t\"")"
   done
 }
 
@@ -55,12 +55,12 @@ uji_pulih() {
     echo "[pulih] sumber: setempat (tiada R2)"
   fi
   db="${DB_DATABASE}_uji_pulih"
-  dropdb -h "$DB_HOST" -U "$DB_USERNAME" --if-exists "$db"
-  createdb -h "$DB_HOST" -U "$DB_USERNAME" "$db"
-  pg_restore -h "$DB_HOST" -U "$DB_USERNAME" -d "$db" --no-owner --exit-on-error "$tmp"
+  dropdb -h "$DB_HOST" -p "${DB_PORT:-5432}" -U "$DB_USERNAME" --if-exists "$db"
+  createdb -h "$DB_HOST" -p "${DB_PORT:-5432}" -U "$DB_USERNAME" "$db"
+  pg_restore -h "$DB_HOST" -p "${DB_PORT:-5432}" -U "$DB_USERNAME" -d "$db" --no-owner --exit-on-error "$tmp"
   kiraan "$DB_DATABASE" > /tmp/asal.txt
   kiraan "$db" > /tmp/pulih.txt
-  dropdb -h "$DB_HOST" -U "$DB_USERNAME" "$db"
+  dropdb -h "$DB_HOST" -p "${DB_PORT:-5432}" -U "$DB_USERNAME" "$db"
   rm -f "$tmp"
   jadual=$(wc -l < /tmp/asal.txt)
   baris=$(awk '{s+=$2} END {print s}' /tmp/pulih.txt)
@@ -83,7 +83,7 @@ case "${1:-}" in
   once) run; exit 0 ;;
   uji-pulih) uji_pulih; exit 0 ;;
 esac
-until pg_isready -q -h "$DB_HOST" -U "$DB_USERNAME"; do sleep 2; done
+until pg_isready -q -h "$DB_HOST" -p "${DB_PORT:-5432}" -U "$DB_USERNAME"; do sleep 2; done
 while true; do
   run || echo "[backup] GAGAL (akan cuba lagi pada kitaran seterusnya)"
   sleep "$INTERVAL"

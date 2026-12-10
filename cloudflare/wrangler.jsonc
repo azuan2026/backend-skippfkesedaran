@@ -1,0 +1,68 @@
+{
+  // Backend production: Laravel dalam Cloudflare Containers, hanya boleh dicapai melalui
+  // service binding dari Worker frontend (tiada URL awam). Lihat ../docs/production-cloudflare.md
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "skippf-api",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-12-01",
+  "workers_dev": false,
+  "preview_urls": false,
+  "observability": { "enabled": true },
+  // Waktu UTC. 19:00 = 3 pagi MYT (bersih draf + backup), 00:00 = 8 pagi (notifikasi harian),
+  // 04:00 = 12 tengah hari, 09:00 = 5 petang (semakan pinjaman lewat)
+  "triggers": { "crons": ["0 0,4,9,19 * * *"] },
+  "containers": [
+    {
+      "class_name": "Backend",
+      "scheduling_policy": "durable_object",
+      "images": { "base": { "dockerfile": "../Dockerfile", "build_context": ".." } }
+    }
+  ],
+  "durable_objects": { "bindings": [{ "name": "BACKEND", "class_name": "Backend" }] },
+  "exports": { "Backend": { "type": "durable-object", "storage": "sqlite" } },
+  // Semua nilai string (vars + secrets) dihantar sebagai env container Laravel.
+  "vars": {
+    "CONTAINER_INSTANCE": "standard-1",
+    "APP_NAME": "Platform Bahan Kesedaran",
+    "APP_ENV": "production",
+    "APP_DEBUG": "false",
+    "APP_URL": "https://teamedia.pautanfarmasi.my",
+    "FRONTEND_URL": "https://teamedia.pautanfarmasi.my",
+    "APP_LOCALE": "ms",
+    "APP_FALLBACK_LOCALE": "en",
+    "LOG_CHANNEL": "stderr",
+    "LOG_LEVEL": "warning",
+    "DB_CONNECTION": "pgsql",
+    "DB_PORT": "5432",
+    "DB_SSLMODE": "require",
+    "PGSSLMODE": "require",
+    "SESSION_DRIVER": "database",
+    "SESSION_LIFETIME": "480",
+    "SESSION_SECURE_COOKIE": "true",
+    "QUEUE_CONNECTION": "database",
+    "CACHE_STORE": "database",
+    "MAIL_MAILER": "log",
+    "DEV_LOGIN": "false",
+    "AWS_DEFAULT_REGION": "auto",
+    "AWS_USE_PATH_STYLE_ENDPOINT": "true",
+    "AWS_BUCKET": "skippf-bahan-prod",
+    "BACKUP_BUCKET": "skippf-backup-prod"
+  },
+  "secrets": {
+    "required": [
+      "APP_KEY",
+      "DB_HOST",
+      "DB_DATABASE",
+      "DB_USERNAME",
+      "DB_PASSWORD",
+      "GOOGLE_CLIENT_ID",
+      "GOOGLE_CLIENT_SECRET",
+      "ALLOWED_EMAIL_DOMAINS",
+      "SUPERADMIN_EMAILS",
+      "DEFAULT_CAWANGAN_ID",
+      "AWS_ACCESS_KEY_ID",
+      "AWS_SECRET_ACCESS_KEY",
+      "AWS_ENDPOINT"
+    ]
+  }
+}

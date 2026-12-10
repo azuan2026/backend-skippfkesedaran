@@ -36,3 +36,18 @@ EXPOSE 8000
 HEALTHCHECK --interval=30s --timeout=5s --start-period=60s --retries=3 CMD curl -fsS http://localhost:8000/up || exit 1
 # Migrasi + data rujukan (idempotent) + cache konfigurasi semasa mula, kemudian hidangkan melalui FrankenPHP
 CMD ["sh", "-c", "php artisan migrate --force && php artisan db:seed --force && php artisan optimize && frankenphp php-server --root public --listen :8000"]
+
+# ── Production di Cloudflare Containers (stage terakhir: dibina oleh `wrangler deploy`) ──
+# Satu container: web (FrankenPHP) + 2 queue worker. Scheduler & backup dicetus oleh Cron Trigger
+# Worker `cloudflare/` (lihat docs/production-cloudflare.md). docker-compose kekal guna target `prod`.
+FROM prod AS cloudflare
+USER root
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends postgresql-client awscli procps \
+    && rm -rf /var/lib/apt/lists/*
+COPY docker/backup/backup.sh /usr/local/bin/backup
+COPY docker/cloudflare/mula.sh /usr/local/bin/mula
+RUN chmod +x /usr/local/bin/backup /usr/local/bin/mula && mkdir -p /backups && chown www-data:www-data /backups
+USER www-data
+HEALTHCHECK NONE
+CMD ["mula"]
