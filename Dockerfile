@@ -23,6 +23,7 @@ CMD ["php", "artisan", "serve", "--host=0.0.0.0", "--port=8000"]
 FROM base AS prod
 ENV APP_ENV=production APP_DEBUG=false SERVER_NAME=:8000
 RUN cp "$PHP_INI_DIR/php.ini-production" "$PHP_INI_DIR/php.ini"
+RUN echo 'expose_php=Off' > "$PHP_INI_DIR/conf.d/zz-keselamatan.ini"
 COPY composer.json composer.lock ./
 RUN composer install --no-dev --no-scripts --no-autoloader --prefer-dist --no-interaction
 COPY . .

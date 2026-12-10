@@ -398,7 +398,8 @@ class PinjamanController extends Controller
             $errors = [];
             foreach ($data['unit'] as $row) {
                 if (! $open->has($row['unitId'])) {
-                    $errors[] = 'Unit '.(InventoriUnit::find($row['unitId'])->kod ?? '').' tiada dalam senarai barang yang belum dipulangkan.';
+                    $kod = InventoriUnit::query()->whereHas('item', fn ($q) => $q->where('cawangan_id', $p->cawangan_id))->find($row['unitId'])->kod ?? '';
+                    $errors[] = trim("Unit {$kod}").' tiada dalam senarai barang yang belum dipulangkan.';
                 }
             }
             foreach ($data['pukal'] as $row) {
