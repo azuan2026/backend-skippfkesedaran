@@ -36,7 +36,7 @@ frontend dan ujian E2E sedia ada membuktikan kesetaraan. Ujian Pest dipindahkan 
 | Fasa | Skop | Bukti |
 |---|---|---|
 | **A** ✅ | Asas Worker, skema D1, log masuk Google + dev, sesi & CSRF, `/me`, pengguna (admin), audit log, data rujukan, direktori pegawai | 71 ujian Vitest (port AuthTest, AdminUserTest, AuditLogTest, ReferenceTest, EmailDomainTest + sesi/CSRF) · ujian asap `wrangler dev` |
-| **B** | Event (CRUD, kelulusan, pertindihan, laporan, batal), dashboard, notifikasi | Port EventTest, DashboardTest, NotifikasiTest · **E2E `fasa0` + `fasa1-event` + `fasa1-dashboard`** |
+| **B** ✅ | Event (CRUD, kelulusan, pertindihan, laporan, batal), dashboard, notifikasi | 91 ujian Vitest (+ EventTest, DashboardTest, NotifikasiTest bahagian event) · **E2E `fasa0` + `fasa1-event` + `fasa1-dashboard`: 14/14 lulus** (Next.js → Worker setempat) |
 | **C** | Bahan: muat naik multipart melalui Worker → R2, kelulusan, muat turun (sokong Range untuk video), kuota storan, thumbnail di pelayar, ZIP di pelayar | Port BahanTest · E2E `fasa1-bahan`, `fasa1-video-besar` |
 | **D** | Inventori, unit, stok, import CSV, label (pelayar), pinjaman & ketersediaan, semak lewat | Port InventoriTest, PinjamanTest · E2E `fasa2-*` |
 | **E** | Templat & versi, SKU, statistik, eksport Excel (pelayar), slide `.pptx` (pelayar) | Port TemplatTest, SkuTest, StatistikTest, SlideTest · E2E `fasa3-*` |
@@ -69,3 +69,18 @@ pnpm test                               # Vitest dalam runtime workerd (DB bersi
   sama seperti Laravel.
 - **Audit log:** append-only dikuatkuasakan oleh trigger SQLite (UPDATE/DELETE ditolak).
 - **ID:** pengguna guna ULID (serasi data Laravel); jadual rujukan guna integer autoincrement.
+
+## Keputusan reka bentuk Fasa B
+
+- **Masa:** disimpan sebagai ISO-8601 UTC (`toISOString`) supaya perbandingan rentetan = perbandingan masa;
+  API memulangkan format Laravel `2027-01-15T01:00:00+00:00`. Teks BM (julat, pagi/petang/malam) dikira
+  dalam waktu Malaysia (UTC+8 tetap). Ujian guna `tetapMasa()` (setara `Carbon::setTestNow`).
+- **ID:** ULID huruf kecil, sama seperti `Str::ulid()` (frontend/E2E bergantung pada format ini).
+- **Notifikasi:** pelan percuma tiada e-mel keluar, jadi mesej disimpan dalam peti keluar `notifikasi_keluar`
+  (setara pemacu `log` Laravel sekarang). `notifikasi_log` mengelak peringatan berjadual dihantar dua kali.
+  Penghantaran sebenar (e-mel / dalam aplikasi) diputuskan kemudian.
+- **Cron:** satu Cron Trigger `0 * * * *`; tugas dipilih ikut jam MYT — 08:00 notifikasi harian
+  (peringatan event H-3/H-1, laporan tertunggak setiap 7 hari), 03:00 buang sesi tamat. Fasa D/F menambah
+  semak pinjaman lewat, bersih draf dan backup ke handler yang sama.
+- **Jadual `bahan`** sudah dicipta (dashboard memerlukannya); endpoint bahan dalam Fasa C. `thumbnailUrl`
+  akan menjadi `/api/bahan/{id}/thumbnail` (same-origin, distrim dari R2).

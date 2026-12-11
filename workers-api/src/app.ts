@@ -4,6 +4,8 @@ import { RalatHttp } from "./lib/http";
 import type { AppEnv } from "./lib/jenis";
 import { csrf, muatSesi } from "./lib/sesi";
 import { laluanAuth } from "./routes/auth";
+import { laluanDashboard } from "./routes/dashboard";
+import { laluanEvent } from "./routes/event";
 import { laluanAdminPengguna, laluanAuditLog, laluanMe, laluanPegawai } from "./routes/pengguna";
 import { laluanRujukan } from "./routes/rujukan";
 
@@ -23,6 +25,8 @@ export function buatApp(dep: Kebergantungan = { google: googleSebenar }) {
   api.route("/me", laluanMe);
   api.route("/pegawai", laluanPegawai);
   api.route("/ref", laluanRujukan);
+  api.route("/events", laluanEvent);
+  api.route("/dashboard", laluanDashboard);
   api.route("/admin/users", laluanAdminPengguna);
   api.route("/admin/audit-logs", laluanAuditLog);
   app.route("/api", api);

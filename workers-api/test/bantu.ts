@@ -59,6 +59,7 @@ export class Klien {
   get = (path: string, p?: Pilihan) => this.req("GET", path, p);
   post = (path: string, json?: unknown, p?: Pilihan) => this.req("POST", path, { ...p, json: json ?? {} });
   patch = (path: string, json?: unknown, p?: Pilihan) => this.req("PATCH", path, { ...p, json: json ?? {} });
+  put = (path: string, json?: unknown, p?: Pilihan) => this.req("PUT", path, { ...p, json: json ?? {} });
 
   /** Log masuk sebagai pengguna sedia ada (melalui login dev). */
   async sebagai(email: string) {
@@ -83,4 +84,47 @@ export async function buatPengguna(o: { email?: string; name?: string; status?: 
 export async function kiraAudit(tindakan: string) {
   const r = await env.DB.prepare("SELECT COUNT(*) n FROM audit_logs WHERE tindakan = ?").bind(tindakan).first<{ n: number }>();
   return r!.n;
+}
+
+export const idRujukan = async (jadual: string, nama?: string) =>
+  (await env.DB.prepare(`SELECT id FROM ${jadual} ${nama ? "WHERE nama = ?" : ""} ORDER BY id LIMIT 1`)
+    .bind(...(nama ? [nama] : [])).first<{ id: number }>())!.id;
+
+/** Notifikasi dalam peti keluar (setara Notification::fake). */
+export async function notifikasi(userId?: string, jenis?: string) {
+  const r = await env.DB.prepare(
+    `SELECT * FROM notifikasi_keluar WHERE (?1 IS NULL OR user_id = ?1) AND (?2 IS NULL OR jenis = ?2) ORDER BY id`,
+  ).bind(userId ?? null, jenis ?? null).all<{ user_id: string; jenis: string; subjek: string; baris: string; url: string; data: string }>();
+  return r.results.map((n) => ({ ...n, baris: JSON.parse(n.baris) as string[], data: JSON.parse(n.data ?? "{}") }));
+}
+
+export const kosongkanNotifikasi = () => env.DB.prepare("DELETE FROM notifikasi_keluar").run();
+
+/** Cipta event terus dalam DB (setara Event::create dalam ujian Laravel). */
+export async function buatEvent(o: Record<string, unknown>) {
+  const id = ulid();
+  const kini = new Date().toISOString();
+  const lalai: Record<string, unknown> = {
+    id, cawangan_id: "cpf-pahang", nama: "Event", jenis_event_id: await idRujukan("jenis_event"),
+    mula: new Date(Date.now() + 2 * 86400000).toISOString(), tamat: new Date(Date.now() + 2 * 86400000 + 3 * 3600000).toISOString(),
+    daerah_id: await idRujukan("daerah"), tempat: "Dewan", status: "diluluskan", created_at: kini, updated_at: kini,
+  };
+  const k = { ...lalai, ...o };
+  for (const t of ["mula", "tamat", "disemak_pada"]) if (typeof k[t] === "string") k[t] = new Date(k[t] as string).toISOString();
+  await env.DB.prepare(`INSERT INTO events (${Object.keys(k).join(",")}) VALUES (${Object.keys(k).map(() => "?").join(",")})`)
+    .bind(...Object.values(k)).run();
+  return id;
+}
+
+export async function buatBahan(o: Record<string, unknown>) {
+  const id = ulid();
+  const kini = new Date().toISOString();
+  const k: Record<string, unknown> = {
+    id, cawangan_id: "cpf-pahang", tajuk: "Bahan", jenis: "gambar", tarikh: "2026-12-01", daerah_id: await idRujukan("daerah"),
+    status: "menunggu", storage_key: "k", nama_fail: "a.jpg", mime: "image/jpeg", saiz: 10, media_status: "siap",
+    dihantar_pada: kini, created_at: kini, updated_at: kini, ...o,
+  };
+  await env.DB.prepare(`INSERT INTO bahan (${Object.keys(k).join(",")}) VALUES (${Object.keys(k).map(() => "?").join(",")})`)
+    .bind(...Object.values(k)).run();
+  return id;
 }

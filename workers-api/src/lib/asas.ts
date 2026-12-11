@@ -1,9 +1,18 @@
 /** Utiliti kecil: masa, ULID, rawak, hash. */
 
-export const sekarang = () => new Date().toISOString();
-export const epoch = () => Math.floor(Date.now() / 1000);
+let masaTetap: number | null = null;
 
-const CROCKFORD = "0123456789ABCDEFGHJKMNPQRSTVWXYZ";
+/** Untuk ujian sahaja: tetapkan "sekarang" (setara Carbon::setTestNow). `null` = masa sebenar. */
+export function tetapMasa(t: Date | string | null) {
+  masaTetap = t === null ? null : new Date(t).getTime();
+}
+
+export const kiniMs = () => masaTetap ?? Date.now();
+export const kini = () => new Date(kiniMs());
+export const sekarang = () => kini().toISOString();
+export const epoch = () => Math.floor(kiniMs() / 1000);
+
+const CROCKFORD = "0123456789abcdefghjkmnpqrstvwxyz"; // huruf kecil, sama seperti Str::ulid() Laravel
 
 /** ULID (26 aksara, boleh disusun ikut masa) — sama format dengan id pengguna Laravel. */
 export function ulid(ms = Date.now()): string {
