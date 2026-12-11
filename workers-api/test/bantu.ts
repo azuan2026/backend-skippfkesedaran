@@ -21,7 +21,7 @@ export const app = buatApp({
   },
 });
 
-type Pilihan = { json?: unknown; headers?: Record<string, string>; env?: Partial<Env> };
+type Pilihan = { json?: unknown; body?: BodyInit; headers?: Record<string, string>; env?: Partial<Env> };
 
 /** Klien ujian dengan balang cookie (seperti pelayar). Permintaan dianggap same-origin secara lalai. */
 export class Klien {
@@ -34,7 +34,7 @@ export class Klien {
     const ctx = createExecutionContext();
     const res = await app.request(
       path,
-      { method, headers, body: p.json === undefined ? undefined : JSON.stringify(p.json), redirect: "manual" },
+      { method, headers, body: p.body ?? (p.json === undefined ? undefined : JSON.stringify(p.json)), redirect: "manual" },
       { ...env, ...p.env },
       ctx,
     );
@@ -47,14 +47,15 @@ export class Klien {
       if (tamat || nilai === "") this.kuki.delete(k!.trim());
       else this.kuki.set(k!.trim(), nilai);
     }
-    const teks = await res.text();
+    const bait = new Uint8Array(await res.arrayBuffer());
+    const teks = new TextDecoder().decode(bait);
     let body: any = null;
     try {
       body = teks ? JSON.parse(teks) : null;
     } catch {
       body = teks;
     }
-    return { status: res.status, body, headers: res.headers };
+    return { status: res.status, body, headers: res.headers, bait };
   }
   get = (path: string, p?: Pilihan) => this.req("GET", path, p);
   post = (path: string, json?: unknown, p?: Pilihan) => this.req("POST", path, { ...p, json: json ?? {} });

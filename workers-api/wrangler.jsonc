@@ -17,8 +17,12 @@
     "DEFAULT_CAWANGAN_ID": "cpf-pahang",
     "SESSION_LIFETIME_MIN": "480",
     "SESSION_SECURE_COOKIE": "true",
-    "DEV_LOGIN": "false"
+    "DEV_LOGIN": "false",
+    "BAHAN_HAD_VIDEO_MB": "2048",
+    "BAHAN_SAIZ_BAHAGIAN_MB": "16",
+    "STORAN_KUOTA_GB": "0"
   },
+  "r2_buckets": [{ "binding": "BAHAN", "bucket_name": "skippf-bahan-staging" }],
   "d1_databases": [
     { "binding": "DB", "database_name": "skippf-staging", "database_id": "00000000-0000-0000-0000-000000000000", "migrations_dir": "migrations" }
   ],
@@ -33,8 +37,12 @@
         "DEFAULT_CAWANGAN_ID": "cpf-pahang",
         "SESSION_LIFETIME_MIN": "480",
         "SESSION_SECURE_COOKIE": "true",
-        "DEV_LOGIN": "false"
+        "DEV_LOGIN": "false",
+        "BAHAN_HAD_VIDEO_MB": "500",
+        "BAHAN_SAIZ_BAHAGIAN_MB": "16",
+        "STORAN_KUOTA_GB": "9.5"
       },
+      "r2_buckets": [{ "binding": "BAHAN", "bucket_name": "skippf-bahan-prod" }],
       "d1_databases": [
         { "binding": "DB", "database_name": "skippf-prod", "database_id": "00000000-0000-0000-0000-000000000000", "migrations_dir": "migrations" }
       ],

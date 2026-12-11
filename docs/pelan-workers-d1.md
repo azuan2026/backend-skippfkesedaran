@@ -37,7 +37,7 @@ frontend dan ujian E2E sedia ada membuktikan kesetaraan. Ujian Pest dipindahkan 
 |---|---|---|
 | **A** ✅ | Asas Worker, skema D1, log masuk Google + dev, sesi & CSRF, `/me`, pengguna (admin), audit log, data rujukan, direktori pegawai | 71 ujian Vitest (port AuthTest, AdminUserTest, AuditLogTest, ReferenceTest, EmailDomainTest + sesi/CSRF) · ujian asap `wrangler dev` |
 | **B** ✅ | Event (CRUD, kelulusan, pertindihan, laporan, batal), dashboard, notifikasi | 91 ujian Vitest (+ EventTest, DashboardTest, NotifikasiTest bahagian event) · **E2E `fasa0` + `fasa1-event` + `fasa1-dashboard`: 14/14 lulus** (Next.js → Worker setempat) |
-| **C** | Bahan: muat naik multipart melalui Worker → R2, kelulusan, muat turun (sokong Range untuk video), kuota storan, thumbnail di pelayar, ZIP di pelayar | Port BahanTest · E2E `fasa1-bahan`, `fasa1-video-besar` |
+| **C** ✅ | Bahan: muat naik multipart melalui Worker → R2, kelulusan, muat turun (sokong Range untuk video), kuota storan, thumbnail di pelayar, ZIP di pelayar | 105 ujian Vitest (+ BahanTest) · **E2E `fasa0` + `fasa1-*`: 18/18 lulus** (`fasa1-video-besar` 1 GB opt-in; video H.264 sebenar 20 MB diuji manual: poster 1280×720 + durasi + Range 206) |
 | **D** | Inventori, unit, stok, import CSV, label (pelayar), pinjaman & ketersediaan, semak lewat | Port InventoriTest, PinjamanTest · E2E `fasa2-*` |
 | **E** | Templat & versi, SKU, statistik, eksport Excel (pelayar), slide `.pptx` (pelayar) | Port TemplatTest, SkuTest, StatistikTest, SlideTest · E2E `fasa3-*` |
 | **F** | Cron (semua tugas berjadual), backup D1 → R2 + latihan pulih, deploy staging & production, semakan go-live | Semua ujian + E2E penuh terhadap staging Workers |
@@ -84,3 +84,22 @@ pnpm test                               # Vitest dalam runtime workerd (DB bersi
   semak pinjaman lewat, bersih draf dan backup ke handler yang sama.
 - **Jadual `bahan`** sudah dicipta (dashboard memerlukannya); endpoint bahan dalam Fasa C. `thumbnailUrl`
   akan menjadi `/api/bahan/{id}/thumbnail` (same-origin, distrim dari R2).
+
+## Keputusan reka bentuk Fasa C
+
+- **Muat naik:** `/upload/url` memulangkan URL same-origin `/api/bahan/{id}/upload/bahagian?partNumber=N`;
+  enjin upload frontend tidak berubah (multipart 16 MB, 3 serentak, sambung semula). Worker menstrim badan ke
+  binding R2 (`put` / `uploadPart`) melalui `FixedLengthStream` (saiz bahagian disemak). Binding R2 tiada
+  `listParts`, jadi bahagian diterima direkod dalam `bahan_bahagian` (D1). Tiada token API R2 / CORS / URL presigned.
+- **Semak kandungan:** bait pertama fail disemak (magic bytes) semasa `selesai`; fail menyamar dibuang (422).
+- **Thumbnail:** dijana pelayar pemuat naik (canvas: gambar dengan orientasi EXIF; bingkai video + durasi), dihantar
+  ke `/upload/thumbnail` sebelum `selesai`. `media.status` = `siap` / `gagal` (pelayar tak dapat nyahkod, cth. HEIC
+  di Chrome) / `tiada` (PDF). Preview video 720p (transkod) digugurkan — video asal distrim dengan Range.
+- **Hidangan fail:** `/fail` (inline, Range, ETag/304), `/thumbnail`, `/muat-turun` (attachment, audit) — semua
+  melalui sesi; `nosniff`; MIME daripada senarai dibenarkan sahaja.
+- **ZIP:** `GET /api/events/{id}/bahan-zip` memulangkan senarai fail (audit `bahan.zip`); ZIP dibina dalam pelayar
+  (`client-zip`, STORE) — Worker percuma tidak boleh mengira CRC untuk fail besar dalam had CPU 10 ms.
+- **Kuota:** dikira dari D1 (`SUM(saiz + thumbnail_saiz)` bahan bukan draf, termasuk dipadam lembut; draf = tempahan),
+  `STORAN_KUOTA_GB` (production 9.5). Backup (Fasa F) & fail fasa lain akan ditambah pada pengiraan yang sama.
+- **Cron 03:00 MYT:** draf > 72 jam dibuang (multipart dibatalkan, objek dipadam).
+- **Proxy frontend** kini menstrim badan permintaan (`duplex: "half"`), dan membuang header `expect`.
