@@ -38,7 +38,7 @@ frontend dan ujian E2E sedia ada membuktikan kesetaraan. Ujian Pest dipindahkan 
 | **A** ✅ | Asas Worker, skema D1, log masuk Google + dev, sesi & CSRF, `/me`, pengguna (admin), audit log, data rujukan, direktori pegawai | 71 ujian Vitest (port AuthTest, AdminUserTest, AuditLogTest, ReferenceTest, EmailDomainTest + sesi/CSRF) · ujian asap `wrangler dev` |
 | **B** ✅ | Event (CRUD, kelulusan, pertindihan, laporan, batal), dashboard, notifikasi | 91 ujian Vitest (+ EventTest, DashboardTest, NotifikasiTest bahagian event) · **E2E `fasa0` + `fasa1-event` + `fasa1-dashboard`: 14/14 lulus** (Next.js → Worker setempat) |
 | **C** ✅ | Bahan: muat naik multipart melalui Worker → R2, kelulusan, muat turun (sokong Range untuk video), kuota storan, thumbnail di pelayar, ZIP di pelayar | 105 ujian Vitest (+ BahanTest) · **E2E `fasa0` + `fasa1-*`: 18/18 lulus** (`fasa1-video-besar` 1 GB opt-in; video H.264 sebenar 20 MB diuji manual: poster 1280×720 + durasi + Range 206) |
-| **D** | Inventori, unit, stok, import CSV, label (pelayar), pinjaman & ketersediaan, semak lewat | Port InventoriTest, PinjamanTest · E2E `fasa2-*` |
+| **D** ✅ | Inventori, unit, stok, import CSV, label (pelayar), pinjaman & ketersediaan, semak lewat | 129 ujian Vitest (+ InventoriTest, PinjamanTest, NotifikasiTest bahagian pinjaman, + ujian konflik serentak & import 1000 baris) · **E2E `fasa2-inventori` + `fasa2-pinjaman`: 5/5 lulus**; regresi `fasa0` + `fasa1-*`: 18/18 |
 | **E** | Templat & versi, SKU, statistik, eksport Excel (pelayar), slide `.pptx` (pelayar) | Port TemplatTest, SkuTest, StatistikTest, SlideTest · E2E `fasa3-*` |
 | **F** | Cron (semua tugas berjadual), backup D1 → R2 + latihan pulih, deploy staging & production, semakan go-live | Semua ujian + E2E penuh terhadap staging Workers |
 
@@ -103,3 +103,25 @@ pnpm test                               # Vitest dalam runtime workerd (DB bersi
   `STORAN_KUOTA_GB` (production 9.5). Backup (Fasa F) & fail fasa lain akan ditambah pada pengiraan yang sama.
 - **Cron 03:00 MYT:** draf > 72 jam dibuang (multipart dibatalkan, objek dipadam).
 - **Proxy frontend** kini menstrim badan permintaan (`duplex: "half"`), dan membuang header `expect`.
+
+## Keputusan reka bentuk Fasa D
+
+- **Kod dijana dalam SQL:** `INV-####`, `INV-####-NN` dan `PJ-YYYY-####` dikira dalam `INSERT ... SELECT MAX(...)+1`
+  dalam batch yang sama (D1 menjalankan batch secara bersiri) — setara `pg_advisory_xact_lock`, tanpa jadual kunci.
+- **Pengawal batch (`penjaga`):** setara `lockForUpdate`. Pernyataan pertama batch menyemak keadaan masih sama
+  (status pinjaman, unit masih `dalam_stor`, stok tidak berubah); jika tidak, CHECK gagal → seluruh batch dibatalkan → 409
+  "Data telah berubah". Stok pukal juga dilindungi `CHECK (kuantiti >= 0)`.
+- **Kelulusan pinjaman:** kunci optimistik `versi('tempah:<cawangan>')` — dua kelulusan serentak untuk unit terakhir:
+  satu berjaya, satu 409 (diuji).
+- **Import pukal:** item, unit (CTE rekursif) dan sejarah dimasukkan dengan 3 pernyataan berasaskan `json_each` —
+  1000 baris dalam satu permintaan tanpa melepasi had CPU 10 ms / had 100 parameter D1. Had tambahan:
+  **2000 unit setiap import** (had 100k tulisan D1 sehari pada pelan percuma).
+- **Gambar item:** pelayar mengecilkan (1600 px) + menjana thumbnail (480 px); Worker menyemak magic bytes
+  (JPG/PNG/WEBP, ≤ 10 MB), simpan ke R2 `inventori/<item>/`, hidang melalui `/api/inventori/{id}/gambar|thumbnail?v=…`.
+  Saiz dikira dalam kuota storan (`gambar_saiz`).
+- **Label QR:** endpoint memulangkan data; QR dijana pelayar (tiada perubahan frontend).
+- **Sejarah pergerakan append-only:** pencetus menolak UPDATE (kecuali `ON DELETE SET NULL`).
+- **Cron setiap jam:** `pinjaman:semak-lewat` (Dikeluarkan + lepas tarikh pulang → Lewat, audit) diikuti notifikasi
+  `PinjamanLewat` kepada pemohon & Pengurus Stor aktif (ulang setiap 3 hari, tiada pendua). 08:00 MYT turut menjalankannya
+  dalam `notifikasiHarian`.
+

@@ -1,7 +1,9 @@
-import { kini } from "./asas";
+import { kini, sekarang } from "./asas";
+import { auditStmt } from "./audit";
 import { PILIH_EVENT, type BarisEvent } from "./event";
 import { bezaHari, hariMyt, mulaHariMyt, tambahHari } from "./masa";
-import { laporanTertunggak, peringatanEvent, sekali } from "./notifikasi";
+import { laporanTertunggak, peringatanEvent, pinjamanLewat, sekali, type Penerima } from "./notifikasi";
+import { muatBaris, tertunggak } from "./pinjaman";
 
 /** Tetapan notifikasi berjadual (setara config/notifikasi.php). */
 export const TETAPAN = { peringatanEventHari: [3, 1], laporanSelangHari: 7, pinjamanLewatSelangHari: 3 };
@@ -47,7 +49,69 @@ export async function laporanTertunggakHarian(env: Env): Promise<number> {
   return n;
 }
 
-/** Notifikasi harian 08:00 MYT. (Pinjaman lewat ditambah dalam Fasa D.) */
+/**
+ * Pinjaman Lewat: pemohon & Pengurus Stor (aktif, cawangan sama) dimaklumkan hari pertama lewat,
+ * kemudian setiap `pinjamanLewatSelangHari`. Kunci `sekali` menghalang pendua walaupun dijalankan setiap jam.
+ */
+export async function pinjamanLewatHarian(env: Env): Promise<number> {
+  const db = env.DB;
+  const hariIni = hariMyt(kini());
+  const selang = Math.max(1, TETAPAN.pinjamanLewatSelangHari);
+  const rows = (await db.prepare(
+    `SELECT p.id, p.kod, p.cawangan_id, p.pemohon_id, p.tarikh_pulang, u.name AS u_name, u.status AS u_status
+     FROM pinjaman p JOIN users u ON u.id = p.pemohon_id WHERE p.status = 'lewat'`,
+  ).all<{ id: string; kod: string; cawangan_id: string; pemohon_id: string; tarikh_pulang: string; u_name: string; u_status: string }>()).results;
+  if (!rows.length) return 0;
+  const baris = await muatBaris(db, rows.map((p) => p.id));
+  const stor = new Map<string, Penerima[]>();
+  let n = 0;
+  for (const p of rows) {
+    const hari = bezaHari(p.tarikh_pulang, hariIni);
+    if (hari < 1) continue;
+    const baldi = Math.floor((hari - 1) / selang);
+    const barang = (baris.get(p.id) ?? []).filter(tertunggak).map((b) => b.i_nama);
+    const info = { id: p.id, kod: p.kod, pemohon: p.u_name, tarikh_pulang: p.tarikh_pulang };
+    n += Number(await sekali(db, `pinjaman-lewat:${p.id}:${baldi}`, { id: p.pemohon_id, status: p.u_status },
+      pinjamanLewat(fe(env), info, barang, hari, false)));
+    if (!stor.has(p.cawangan_id)) {
+      stor.set(p.cawangan_id, (await db.prepare(
+        `SELECT u.id, u.status FROM users u WHERE u.status = 'aktif' AND COALESCE(u.cawangan_id, ?) = ?
+           AND EXISTS (SELECT 1 FROM user_roles r WHERE r.user_id = u.id AND r.role = 'pengurus_stor')`,
+      ).bind(env.DEFAULT_CAWANGAN_ID ?? "cpf-pahang", p.cawangan_id).all<{ id: string; status: string }>()).results);
+    }
+    for (const u of stor.get(p.cawangan_id)!) {
+      if (u && u.id !== p.pemohon_id) {
+        n += Number(await sekali(db, `pinjaman-lewat-stor:${p.id}:${baldi}`, u, pinjamanLewat(fe(env), info, barang, hari, true)));
+      }
+    }
+  }
+  return n;
+}
+
+/**
+ * `pinjaman:semak-lewat` (setiap jam): pinjaman Dikeluarkan yang melepasi tarikh pulang → Lewat,
+ * kemudian maklumkan pemohon & Pengurus Stor.
+ */
+export async function semakLewat(env: Env) {
+  const db = env.DB;
+  const lewat = (await db.prepare("SELECT id, kod, tarikh_pulang FROM pinjaman WHERE status = 'dikeluarkan' AND tarikh_pulang < ?")
+    .bind(hariMyt(kini())).all<{ id: string; kod: string; tarikh_pulang: string }>()).results;
+  if (lewat.length) {
+    const masa = sekarang();
+    await db.batch(lewat.flatMap((p) => [
+      db.prepare("UPDATE pinjaman SET status = 'lewat', lewat_pada = ?, updated_at = ? WHERE id = ? AND status = 'dikeluarkan'")
+        .bind(masa, masa, p.id),
+      auditStmt(db, null, "pinjaman.lewat", "pinjaman", p.id, { kod: p.kod, tarikhPulang: p.tarikh_pulang }),
+    ]));
+  }
+  return { ditanda: lewat.length, notifikasi: await pinjamanLewatHarian(env) };
+}
+
+/** Notifikasi harian 08:00 MYT. */
 export async function notifikasiHarian(env: Env) {
-  return { peringatan: await peringatanEventHarian(env), laporan: await laporanTertunggakHarian(env) };
+  return {
+    peringatan: await peringatanEventHarian(env),
+    laporan: await laporanTertunggakHarian(env),
+    pinjaman: await pinjamanLewatHarian(env),
+  };
 }

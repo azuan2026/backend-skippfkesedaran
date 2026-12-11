@@ -1,5 +1,5 @@
 import { sekarang } from "./asas";
-import { julat, tarikh } from "./masa";
+import { hari, julat, tarikh } from "./masa";
 
 /**
  * Notifikasi (setara App\Notifications). Pelan Workers Free tiada e-mel keluar, jadi mesej disimpan dalam
@@ -120,3 +120,24 @@ export function laporanTertunggak(frontend: string, e: EventRingkas, hari: numbe
   };
 }
 
+
+/** Pinjaman melepasi tarikh pulang (kepada pemohon & Pengurus Stor). */
+export function pinjamanLewat(
+  frontend: string, p: { id: string; kod: string; pemohon: string; tarikh_pulang: string }, barang: string[], hariLewat: number, untukStor: boolean,
+): Mesej {
+  return {
+    jenis: "PinjamanLewat",
+    subjek: `Pinjaman ${p.kod} lewat ${hariLewat} hari`,
+    baris: [
+      untukStor
+        ? `Pinjaman **${p.kod}** oleh ${p.pemohon} belum dipulangkan sepenuhnya.`
+        : `Pinjaman anda **${p.kod}** belum dipulangkan sepenuhnya.`,
+      `Tarikh pulang: ${hari(p.tarikh_pulang)} (lewat ${hariLewat} hari)`,
+      "Barang belum dipulangkan:",
+      ...(barang.length ? barang.map((n) => `• ${n}`) : ["-"]),
+      untukStor ? "Sila hubungi pemohon untuk susulan." : "Sila pulangkan barang kepada Pengurus Stor secepat mungkin.",
+    ],
+    url: `${frontend}/pinjaman/${p.id}`,
+    data: { pinjamanId: p.id, hari: hariLewat, untukStor },
+  };
+}

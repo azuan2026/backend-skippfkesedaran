@@ -8,6 +8,8 @@ import { laluanAuth } from "./routes/auth";
 import { laluanBahan, laluanStoran, senaraiZipEvent } from "./routes/bahan";
 import { laluanDashboard } from "./routes/dashboard";
 import { laluanEvent } from "./routes/event";
+import { laluanInventori } from "./routes/inventori";
+import { laluanPinjaman } from "./routes/pinjaman";
 import { laluanAdminPengguna, laluanAuditLog, laluanMe, laluanPegawai } from "./routes/pengguna";
 import { laluanRujukan } from "./routes/rujukan";
 
@@ -31,6 +33,8 @@ export function buatApp(dep: Kebergantungan = { google: googleSebenar }) {
   api.route("/events", laluanEvent);
   api.route("/bahan", laluanBahan);
   api.route("/storan", laluanStoran);
+  api.route("/inventori", laluanInventori);
+  api.route("/pinjaman", laluanPinjaman);
   api.route("/dashboard", laluanDashboard);
   api.route("/admin/users", laluanAdminPengguna);
   api.route("/admin/audit-logs", laluanAuditLog);

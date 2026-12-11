@@ -1,5 +1,5 @@
 import { bersihDraf } from "../routes/bahan";
-import { notifikasiHarian } from "./jadual";
+import { notifikasiHarian, semakLewat } from "./jadual";
 
 /**
  * Satu Cron Trigger setiap jam ("0 * * * *"); tugas dipilih ikut jam waktu Malaysia.
@@ -8,6 +8,9 @@ import { notifikasiHarian } from "./jadual";
 export async function jalankanJadual(env: Env, masa: Date) {
   const jamMyt = (masa.getUTCHours() + 8) % 24;
   const tugas: Promise<unknown>[] = [];
+  // Setiap jam: pinjaman melepasi tarikh pulang → Lewat (+ notifikasi). Dijalankan sebelum notifikasi harian.
+  const lewat = await semakLewat(env);
+  if (lewat.ditanda || lewat.notifikasi) console.log("[jadual] pinjaman:semak-lewat", JSON.stringify(lewat));
   if (jamMyt === 8) tugas.push(notifikasiHarian(env).then((r) => console.log("[jadual] notifikasi:harian", JSON.stringify(r))));
   if (jamMyt === 3) {
     // Buang sesi tamat tempoh (jimat storan D1).
