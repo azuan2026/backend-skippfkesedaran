@@ -39,8 +39,8 @@ frontend dan ujian E2E sedia ada membuktikan kesetaraan. Ujian Pest dipindahkan 
 | **B** ✅ | Event (CRUD, kelulusan, pertindihan, laporan, batal), dashboard, notifikasi | 91 ujian Vitest (+ EventTest, DashboardTest, NotifikasiTest bahagian event) · **E2E `fasa0` + `fasa1-event` + `fasa1-dashboard`: 14/14 lulus** (Next.js → Worker setempat) |
 | **C** ✅ | Bahan: muat naik multipart melalui Worker → R2, kelulusan, muat turun (sokong Range untuk video), kuota storan, thumbnail di pelayar, ZIP di pelayar | 105 ujian Vitest (+ BahanTest) · **E2E `fasa0` + `fasa1-*`: 18/18 lulus** (`fasa1-video-besar` 1 GB opt-in; video H.264 sebenar 20 MB diuji manual: poster 1280×720 + durasi + Range 206) |
 | **D** ✅ | Inventori, unit, stok, import CSV, label (pelayar), pinjaman & ketersediaan, semak lewat | 129 ujian Vitest (+ InventoriTest, PinjamanTest, NotifikasiTest bahagian pinjaman, + ujian konflik serentak & import 1000 baris) · **E2E `fasa2-inventori` + `fasa2-pinjaman`: 5/5 lulus**; regresi `fasa0` + `fasa1-*`: 18/18 |
-| **E** ⏳ | Templat & versi, SKU, statistik, eksport Excel, slide `.pptx` (pelayar) | 145 ujian Vitest (+ TemplatTest, SkuTest, StatistikTest, SlideTest bahagian pelayan) · E2E `fasa2-templat` + `fasa3-*`: **tertunda** (run pertama dihentikan kerana RAM PC habis) |
-| **F** | Cron (semua tugas berjadual), backup D1 → R2 + latihan pulih, deploy staging & production, semakan go-live | Semua ujian + E2E penuh terhadap staging Workers |
+| **E** ✅ | Templat & versi, SKU, statistik, eksport Excel, slide `.pptx` (pelayar) | 145 ujian Vitest (+ TemplatTest, SkuTest, StatistikTest, SlideTest bahagian pelayan) · **E2E regresi penuh 29 lulus / 1 skip** (video 1 GB opt-in) |
+| **F** ⏳ | Cron (semua tugas berjadual), backup D1 → R2 + latihan pulih, deploy staging & production, semakan go-live | Cron & backup: **150 ujian Vitest** (+ BackupTest: latihan pulih automatik) · latihan pulih setempat lulus (`docs/backup-pulih-workers.md`) · deploy: **tertunda — akaun capai had 10 DB D1** |
 
 Perubahan frontend yang dijangka (fasa C/E): proxy `/api/*` menstrim badan permintaan (tidak dibuffer);
 penjanaan slide/Excel/ZIP/thumbnail berpindah ke komponen pelayar. Selebihnya tidak berubah.
@@ -146,3 +146,17 @@ pnpm test                               # Vitest dalam runtime workerd (DB bersi
   selebihnya poster + pautan. Ralat pelayar → `POST /:id/gagal`. Job `diproses` > 30 minit (tab ditutup) ditanda gagal
   semasa senarai/cipta seterusnya. Fail slide dibuang selepas 30 hari (cron 03:00). Saiz slide, templat & logo dikira
   dalam kuota storan.
+
+
+## Keputusan reka bentuk Fasa F
+
+- **Cron (setara Laravel `routes/console.php`):** setiap jam `pinjaman:semak-lewat`; 02:00 MYT `backup:d1`; 03:00
+  buang sesi tamat, `bahan:bersih-draf`, `slide:bersih`, `backup:bersih` (> 30 hari); 08:00 `notifikasi:harian`.
+  Satu Cron Trigger `0 * * * *` (had 5 cron seakaun).
+- **Backup D1 → R2:** bucket berasingan `skippf-backup-{staging,prod}` (binding `BACKUP`, lifecycle 30 hari sedia ada).
+  JSON dijana oleh D1 (`json_group_array(json_array(...))`) dalam pusingan `batch` 500 baris/jadual — Worker hanya
+  menyalur rentetan (CPU 10 ms). Had rowid ditetapkan pada pusingan pertama (syot konsisten untuk jadual kecil).
+  `manifest.json` ditulis terakhir; backup gagal membuang objek separa. Status & saiz dalam `backup_log`
+  (saiz dikira dalam kuota storan). Backup manual: `POST /api/admin/backup` (superadmin, diaudit).
+- **Pulih:** `src/lib/pulih.ts` (tiada import — dikongsi ujian & `scripts/pulih-d1.ts` yang dijalankan terus oleh Node)
+  menjana `CREATE TABLE` asal → `INSERT` ≤ 90 KB → indeks & pencetus. Sentiasa ke DB baharu. Time Travel (7 hari) pilihan pertama.

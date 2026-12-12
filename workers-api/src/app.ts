@@ -5,6 +5,7 @@ import { RalatHttp } from "./lib/http";
 import type { AppEnv } from "./lib/jenis";
 import { csrf, muatSesi } from "./lib/sesi";
 import { laluanAuth } from "./routes/auth";
+import { laluanAdminBackup } from "./routes/backup";
 import { laluanBahan, laluanStoran, senaraiZipEvent } from "./routes/bahan";
 import { laluanDashboard } from "./routes/dashboard";
 import { laluanEvent } from "./routes/event";
@@ -46,6 +47,7 @@ export function buatApp(dep: Kebergantungan = { google: googleSebenar }) {
   api.route("/dashboard", laluanDashboard);
   api.route("/admin/users", laluanAdminPengguna);
   api.route("/admin/audit-logs", laluanAuditLog);
+  api.route("/admin/backup", laluanAdminBackup);
   app.route("/api", api);
 
   app.notFound((c) => c.json({ message: "Not Found" }, 404));

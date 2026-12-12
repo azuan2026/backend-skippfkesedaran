@@ -77,14 +77,15 @@ export function mimeSepadan(jenis: JenisBahan, diisytihar: string, sebenar: stri
 
 export const hadKuota = (env: Env) => Math.round(num(env.STORAN_KUOTA_GB, 0) * 1024 ** 3);
 
-/** Bait dalam bucket (dijejak dalam D1; bahan, gambar inventori, templat, slide & logo — termasuk yang dipadam lembut kerana failnya kekal). */
+/** Bait dalam bucket (dijejak dalam D1; bahan, gambar inventori, templat, slide, logo & backup D1 — termasuk yang dipadam lembut kerana failnya kekal). */
 export async function gunaStoran(db: D1Database) {
   const r = await db.prepare(
     `SELECT COALESCE(SUM(CASE WHEN status != 'draf' THEN saiz + COALESCE(thumbnail_saiz, 0) END), 0)
               + (SELECT COALESCE(SUM(gambar_saiz), 0) FROM inventori_item)
               + (SELECT COALESCE(SUM(saiz), 0) FROM templat_versi)
               + (SELECT COALESCE(SUM(saiz), 0) FROM slide_jobs WHERE output_key IS NOT NULL)
-              + (SELECT COALESCE(SUM(logo_saiz), 0) FROM slide_tema) AS guna,
+              + (SELECT COALESCE(SUM(logo_saiz), 0) FROM slide_tema)
+              + (SELECT COALESCE(SUM(saiz), 0) FROM backup_log WHERE status = 'siap') AS guna,
             COALESCE(SUM(CASE WHEN status = 'draf' THEN saiz END), 0) AS tempahan FROM bahan`,
   ).first<{ guna: number; tempahan: number }>();
   return { guna: r!.guna, tempahan: r!.tempahan };

@@ -22,7 +22,10 @@
     "BAHAN_SAIZ_BAHAGIAN_MB": "16",
     "STORAN_KUOTA_GB": "0"
   },
-  "r2_buckets": [{ "binding": "BAHAN", "bucket_name": "skippf-bahan-staging" }],
+  "r2_buckets": [
+    { "binding": "BAHAN", "bucket_name": "skippf-bahan-staging" },
+    { "binding": "BACKUP", "bucket_name": "skippf-backup-staging" }
+  ],
   "d1_databases": [
     { "binding": "DB", "database_name": "skippf-staging", "database_id": "00000000-0000-0000-0000-000000000000", "migrations_dir": "migrations" }
   ],
@@ -42,7 +45,10 @@
         "BAHAN_SAIZ_BAHAGIAN_MB": "16",
         "STORAN_KUOTA_GB": "9.5"
       },
-      "r2_buckets": [{ "binding": "BAHAN", "bucket_name": "skippf-bahan-prod" }],
+      "r2_buckets": [
+        { "binding": "BAHAN", "bucket_name": "skippf-bahan-prod" },
+        { "binding": "BACKUP", "bucket_name": "skippf-backup-prod" }
+      ],
       "d1_databases": [
         { "binding": "DB", "database_name": "skippf-prod", "database_id": "00000000-0000-0000-0000-000000000000", "migrations_dir": "migrations" }
       ],

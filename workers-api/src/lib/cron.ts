@@ -1,5 +1,6 @@
 import { bersihDraf } from "../routes/bahan";
 import { bersihSlide } from "../routes/slide";
+import { backupHarian, bersihBackup } from "./backup";
 import { notifikasiHarian, semakLewat } from "./jadual";
 
 /**
@@ -12,6 +13,8 @@ export async function jalankanJadual(env: Env, masa: Date) {
   // Setiap jam: pinjaman melepasi tarikh pulang → Lewat (+ notifikasi). Dijalankan sebelum notifikasi harian.
   const lewat = await semakLewat(env);
   if (lewat.ditanda || lewat.notifikasi) console.log("[jadual] pinjaman:semak-lewat", JSON.stringify(lewat));
+  // Backup harian D1 → R2 (bucket BACKUP).
+  if (jamMyt === 2) tugas.push(backupHarian(env).then((r) => r && console.log("[jadual] backup:d1", JSON.stringify(r))));
   if (jamMyt === 8) tugas.push(notifikasiHarian(env).then((r) => console.log("[jadual] notifikasi:harian", JSON.stringify(r))));
   if (jamMyt === 3) {
     // Buang sesi tamat tempoh (jimat storan D1).
@@ -21,6 +24,8 @@ export async function jalankanJadual(env: Env, masa: Date) {
     tugas.push(bersihDraf(env, masa.getTime()).then((n) => console.log("[jadual] bahan:bersih-draf", n)));
     // Fail slide melebihi 30 hari.
     tugas.push(bersihSlide(env, masa.getTime()).then((n) => console.log("[jadual] slide:bersih", n)));
+    // Backup melebihi 30 hari.
+    tugas.push(bersihBackup(env).then((n) => console.log("[jadual] backup:bersih", n)));
   }
   await Promise.all(tugas);
 }
