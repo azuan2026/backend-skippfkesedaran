@@ -22,7 +22,7 @@ frontend dan ujian E2E sedia ada membuktikan kesetaraan. Ujian Pest dipindahkan 
 
 | Had | Nilai | Kesan / penyelesaian |
 |---|---|---|
-| CPU setiap permintaan | 10 ms | Kerja berat dipindah ke **pelayar**: thumbnail & pratonton video (canvas), jana slide `.pptx`, eksport Excel, ZIP bahan, label QR. Worker hanya simpan/semak data. |
+| CPU setiap permintaan | 10 ms | Kerja berat dipindah ke **pelayar**: thumbnail & pratonton video (canvas), jana slide `.pptx`, ZIP bahan, label QR. Eksport Excel kekal di Worker (fail kecil, ZIP tanpa mampatan). Worker hanya simpan/semak data. |
 | Permintaan | 100k/hari | Jauh melebihi keperluan cawangan (panggilan service binding tidak dikira berasingan). |
 | Badan permintaan | 100 MB | Muat naik besar dipecah (multipart R2, setiap bahagian < 100 MB) dan distrim melalui Worker ke binding R2 — **tiada token API R2 / CORS diperlukan**. |
 | D1 | 500 MB/DB, 5 juta baca & 100k tulis/hari | Saiz DB kini < 1 MB. Indeks pada semua carian; `last_activity` sesi dikemas kini paling kerap 5 minit. |
@@ -39,7 +39,7 @@ frontend dan ujian E2E sedia ada membuktikan kesetaraan. Ujian Pest dipindahkan 
 | **B** ✅ | Event (CRUD, kelulusan, pertindihan, laporan, batal), dashboard, notifikasi | 91 ujian Vitest (+ EventTest, DashboardTest, NotifikasiTest bahagian event) · **E2E `fasa0` + `fasa1-event` + `fasa1-dashboard`: 14/14 lulus** (Next.js → Worker setempat) |
 | **C** ✅ | Bahan: muat naik multipart melalui Worker → R2, kelulusan, muat turun (sokong Range untuk video), kuota storan, thumbnail di pelayar, ZIP di pelayar | 105 ujian Vitest (+ BahanTest) · **E2E `fasa0` + `fasa1-*`: 18/18 lulus** (`fasa1-video-besar` 1 GB opt-in; video H.264 sebenar 20 MB diuji manual: poster 1280×720 + durasi + Range 206) |
 | **D** ✅ | Inventori, unit, stok, import CSV, label (pelayar), pinjaman & ketersediaan, semak lewat | 129 ujian Vitest (+ InventoriTest, PinjamanTest, NotifikasiTest bahagian pinjaman, + ujian konflik serentak & import 1000 baris) · **E2E `fasa2-inventori` + `fasa2-pinjaman`: 5/5 lulus**; regresi `fasa0` + `fasa1-*`: 18/18 |
-| **E** | Templat & versi, SKU, statistik, eksport Excel (pelayar), slide `.pptx` (pelayar) | Port TemplatTest, SkuTest, StatistikTest, SlideTest · E2E `fasa3-*` |
+| **E** ⏳ | Templat & versi, SKU, statistik, eksport Excel, slide `.pptx` (pelayar) | 145 ujian Vitest (+ TemplatTest, SkuTest, StatistikTest, SlideTest bahagian pelayan) · E2E `fasa2-templat` + `fasa3-*`: **tertunda** (run pertama dihentikan kerana RAM PC habis) |
 | **F** | Cron (semua tugas berjadual), backup D1 → R2 + latihan pulih, deploy staging & production, semakan go-live | Semua ujian + E2E penuh terhadap staging Workers |
 
 Perubahan frontend yang dijangka (fasa C/E): proxy `/api/*` menstrim badan permintaan (tidak dibuffer);
@@ -125,3 +125,24 @@ pnpm test                               # Vitest dalam runtime workerd (DB bersi
   `PinjamanLewat` kepada pemohon & Pengurus Stor aktif (ulang setiap 3 hari, tiada pendua). 08:00 MYT turut menjalankannya
   dalam `notifikasiHarian`.
 
+
+## Keputusan reka bentuk Fasa E
+
+- **Templat:** fail dihantar sebagai **badan mentah** (`POST /api/templat?tajuk=…&namaFail=…`, `POST /:id/versi?catatan=…`)
+  dan distrim terus ke R2 (`FixedLengthStream`) — tiada parsing multipart 25 MB (had CPU). Kandungan sebenar disemak
+  selepas simpan melalui bacaan julat 512 bait (ZIP/OLE/PDF/teks ikut sambungan); fail menyamar (cth. `.exe` → `.docx`)
+  dibuang serta-merta. `muat-turun` memulangkan `{url, namaFail}` seperti dahulu, `url` kini `/api/templat/{id}/fail?versi=n`.
+  Versi baharu dilindungi pengawal `penjaga` (dua muat naik serentak → 409, objek R2 dibuang).
+- **SKU:** kiraan ikut bulan MYT dengan `strftime('%m', mula, '+8 hours')`; satu pernyataan per petunjuk dalam satu batch.
+  Sasaran disimpan set-based (`json_each`: DELETE + INSERT dalam satu transaksi); indeks unik `COALESCE(user_id,'')`
+  menggantikan `nullsNotDistinct`. Petunjuk cadangan SKU-01…07 diisi oleh migrasi 0007; **sasaran tidak diisi**
+  (menunggu SKU rasmi).
+- **Statistik & eksport Excel:** satu batch 7 pertanyaan. `.xlsx` dijana di Worker oleh `lib/xlsx.ts` (ZIP *stored*,
+  sel teks `inlineStr` — rentetan `=…` tidak pernah jadi formula). Fail kecil → kos CPU minimum; kontrak & nama fail sama.
+- **Slide:** `POST /api/slide` mencipta job `diproses`; pelayar memuat `GET /:id/data` (event, media terpilih, tema,
+  had), menjana `.pptx` dengan **pptxgenjs** (port terus PenjanaSlide: kolaj tajuk, carta bar native, jadual senarai,
+  slide event + galeri, video dibenam ≤ 50 MB dengan poster, penutup) dan memuat naik ke `PUT /:id/fail`
+  (badan mentah ≤ 95 MB, disemak tandatangan ZIP). Video dibenam dihadkan bajet 70 MB supaya muat had 100 MB Workers;
+  selebihnya poster + pautan. Ralat pelayar → `POST /:id/gagal`. Job `diproses` > 30 minit (tab ditutup) ditanda gagal
+  semasa senarai/cipta seterusnya. Fail slide dibuang selepas 30 hari (cron 03:00). Saiz slide, templat & logo dikira
+  dalam kuota storan.

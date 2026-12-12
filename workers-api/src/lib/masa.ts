@@ -1,5 +1,7 @@
 /** Format masa (BM, waktu Malaysia UTC+8 tanpa DST) — setara App\Notifications\Masa & toIso8601String Laravel. */
 
+import { kiniMs } from "./asas";
+
 const BULAN = ["Jan", "Feb", "Mac", "Apr", "Mei", "Jun", "Jul", "Ogo", "Sep", "Okt", "Nov", "Dis"];
 export const MYT_MS = 8 * 3600 * 1000;
 
@@ -59,3 +61,9 @@ export function tambahHari(ymd: string, n: number): string {
 /** Beza hari kalendar (b − a) antara dua YYYY-MM-DD. */
 export const bezaHari = (a: string, b: string) =>
   Math.round((Date.parse(`${b}T00:00:00Z`) - Date.parse(`${a}T00:00:00Z`)) / 86400000);
+
+/** "Sekarang" sebagai Date yang getter UTC-nya memberi komponen waktu Malaysia. */
+export const kiniMyt = () => new Date(kiniMs() + MYT_MS);
+
+/** Tarikh hari ini (YYYY-MM-DD) waktu Malaysia. */
+export const hariIniMyt = () => kiniMyt().toISOString().slice(0, 10);

@@ -12,6 +12,10 @@ import { laluanInventori } from "./routes/inventori";
 import { laluanPinjaman } from "./routes/pinjaman";
 import { laluanAdminPengguna, laluanAuditLog, laluanMe, laluanPegawai } from "./routes/pengguna";
 import { laluanRujukan } from "./routes/rujukan";
+import { laluanSku } from "./routes/sku";
+import { laluanSlide } from "./routes/slide";
+import { laluanStatistik } from "./routes/statistik";
+import { laluanTemplat } from "./routes/templat";
 
 export type Kebergantungan = { google: KlienGoogle };
 
@@ -35,6 +39,10 @@ export function buatApp(dep: Kebergantungan = { google: googleSebenar }) {
   api.route("/storan", laluanStoran);
   api.route("/inventori", laluanInventori);
   api.route("/pinjaman", laluanPinjaman);
+  api.route("/templat", laluanTemplat);
+  api.route("/sku", laluanSku);
+  api.route("/statistik", laluanStatistik);
+  api.route("/slide", laluanSlide);
   api.route("/dashboard", laluanDashboard);
   api.route("/admin/users", laluanAdminPengguna);
   api.route("/admin/audit-logs", laluanAuditLog);

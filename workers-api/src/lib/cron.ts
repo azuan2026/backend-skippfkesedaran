@@ -1,4 +1,5 @@
 import { bersihDraf } from "../routes/bahan";
+import { bersihSlide } from "../routes/slide";
 import { notifikasiHarian, semakLewat } from "./jadual";
 
 /**
@@ -18,6 +19,8 @@ export async function jalankanJadual(env: Env, masa: Date) {
     tugas.push(env.DB.prepare("DELETE FROM sessions WHERE last_activity < ?").bind(had).run());
     // Draf bahan yang upload-nya tidak disiapkan (72 jam): batal multipart & buang.
     tugas.push(bersihDraf(env, masa.getTime()).then((n) => console.log("[jadual] bahan:bersih-draf", n)));
+    // Fail slide melebihi 30 hari.
+    tugas.push(bersihSlide(env, masa.getTime()).then((n) => console.log("[jadual] slide:bersih", n)));
   }
   await Promise.all(tugas);
 }
