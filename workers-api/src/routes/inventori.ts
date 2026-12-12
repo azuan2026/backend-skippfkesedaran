@@ -145,6 +145,43 @@ export const laluanInventori = new Hono<AppEnv>()
     });
   })
 
+  /** Ringkasan stor ikut kategori (kad berwarna dashboard & inventori). */
+  .get("/ringkasan", async (c) => {
+    const me = penggunaWajib(c);
+    const cw = caw(c, me);
+    const db = c.env.DB;
+    const [rk, rp] = await db.batch([
+      db.prepare(
+        `SELECT k.id, k.nama,
+           COUNT(i.id) AS item,
+           COALESCE(SUM(CASE WHEN i.jenis = 'pukal' THEN i.kuantiti ELSE 0 END), 0) AS stokPukal,
+           COALESCE(SUM((SELECT COUNT(*) FROM inventori_unit u WHERE u.item_id = i.id AND u.status <> 'dilupus')), 0) AS unit,
+           COALESCE(SUM((SELECT COUNT(*) FROM inventori_unit u WHERE u.item_id = i.id AND u.status = 'dalam_stor')), 0) AS unitTersedia,
+           COALESCE(SUM((SELECT COUNT(*) FROM inventori_unit u WHERE u.item_id = i.id AND u.status = 'dipinjam')), 0) AS unitDipinjam
+         FROM kategori_inventori k
+         JOIN inventori_item i ON i.kategori_inventori_id = k.id AND i.cawangan_id = ? AND i.deleted_at IS NULL
+         GROUP BY k.id, k.nama ORDER BY item DESC, k.nama`,
+      ).bind(cw),
+      db.prepare(
+        `SELECT SUM(status IN ('dikeluarkan','lewat')) AS aktif, SUM(status = 'lewat') AS lewat, SUM(status = 'dimohon') AS dimohon
+         FROM pinjaman WHERE cawangan_id = ?`,
+      ).bind(cw),
+    ]);
+    type K = { id: number; nama: string; item: number; stokPukal: number; unit: number; unitTersedia: number; unitDipinjam: number };
+    const kategori = rk!.results as K[];
+    const p = (rp!.results[0] ?? {}) as { aktif: number | null; lewat: number | null; dimohon: number | null };
+    const jumlah = kategori.reduce(
+      (a, k) => ({
+        item: a.item + k.item, unit: a.unit + k.unit, unitTersedia: a.unitTersedia + k.unitTersedia,
+        unitDipinjam: a.unitDipinjam + k.unitDipinjam, stokPukal: a.stokPukal + k.stokPukal,
+      }),
+      { item: 0, unit: 0, unitTersedia: 0, unitDipinjam: 0, stokPukal: 0 },
+    );
+    return c.json({
+      data: { kategori, jumlah, pinjaman: { aktif: p.aktif ?? 0, lewat: p.lewat ?? 0, dimohon: p.dimohon ?? 0 } },
+    });
+  })
+
   /** Selesaikan kod yang diimbas (unit atau item) → id. */
   .get("/kod/:kod", async (c) => {
     const me = penggunaWajib(c);

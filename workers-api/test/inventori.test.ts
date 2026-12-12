@@ -264,3 +264,15 @@ it("sejarah pergerakan tidak boleh diubah (append-only)", async () => {
   await cipta();
   await expect(env.DB.prepare("UPDATE inventori_pergerakan SET catatan = 'ubah'").run()).rejects.toThrow(/tidak boleh diubah/);
 });
+
+it("ringkasan stor ikut kategori: bilangan item, unit & stok pukal", async () => {
+  await cipta();
+  await cipta({ nama: "Risalah", jenis: "pukal", kuantiti: 500 });
+  const r = await ali.get("/api/inventori/ringkasan");
+  expect(r.status).toBe(200);
+  expect(r.body.data.kategori).toEqual([
+    expect.objectContaining({ nama: "Khemah", item: 2, unit: 3, unitTersedia: 3, unitDipinjam: 0, stokPukal: 500 }),
+  ]);
+  expect(r.body.data.jumlah).toMatchObject({ item: 2, unit: 3, stokPukal: 500 });
+  expect(r.body.data.pinjaman).toEqual({ aktif: 0, lewat: 0, dimohon: 0 });
+});
