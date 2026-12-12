@@ -1,6 +1,7 @@
 // API Platform Bahan Kesedaran — Cloudflare Workers (pelan percuma) + D1 + R2.
 // Tiada URL awam: hanya Worker frontend memanggilnya melalui service binding BACKEND.
-// Lalai = staging; `--env production` = teamedia.pautanfarmasi.my.
+// Lalai = staging (TIDAK dideploy: had 10 DB D1 pelan percuma — staging = `wrangler dev` setempat);
+// `--env production` = teamedia.pautanfarmasi.my (D1 skippf-prod, APAC).
 {
   "$schema": "node_modules/wrangler/config-schema.json",
   "name": "skippf-api-staging",
@@ -50,7 +51,7 @@
         { "binding": "BACKUP", "bucket_name": "skippf-backup-prod" }
       ],
       "d1_databases": [
-        { "binding": "DB", "database_name": "skippf-prod", "database_id": "00000000-0000-0000-0000-000000000000", "migrations_dir": "migrations" }
+        { "binding": "DB", "database_name": "skippf-prod", "database_id": "6931f570-38ba-4884-b021-86084bad99ba", "migrations_dir": "migrations" }
       ],
       "secrets": { "required": ["GOOGLE_CLIENT_ID", "GOOGLE_CLIENT_SECRET", "SUPERADMIN_EMAILS"] }
     }
