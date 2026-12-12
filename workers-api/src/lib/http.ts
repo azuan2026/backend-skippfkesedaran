@@ -47,3 +47,17 @@ export function sahkan<S extends z.ZodType>(skema: S, data: unknown): z.infer<S>
 
 export const ip = (c: Ctx) =>
   c.req.header("x-forwarded-for")?.split(",")[0]?.trim() || c.req.header("cf-connecting-ip") || null;
+
+/**
+ * Saiz badan mentah (bait). Content-Length diutamakan; jika tiada (proxy frontend menstrim secara chunked dan
+ * membuang header itu), guna `?saiz=` yang dihantar klien. Jika kedua-duanya ada mesti sepadan. Panjang
+ * sebenar tetap dikuatkuasakan oleh FixedLengthStream semasa strim ke R2.
+ */
+export function saizBadan(c: Ctx): number {
+  const cl = c.req.header("content-length");
+  const q = c.req.query("saiz");
+  const nCl = cl ? Number(cl) : 0;
+  const nQ = q && /^\d{1,12}$/.test(q) ? Number(q) : 0;
+  if (nCl && nQ && nCl !== nQ) throw new RalatHttp(400, { error: "saiz_salah", message: "Saiz fail tidak sepadan." });
+  return nCl || nQ;
+}

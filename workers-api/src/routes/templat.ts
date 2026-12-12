@@ -3,7 +3,7 @@ import { z } from "zod";
 import { sekarang, ulid } from "../lib/asas";
 import { auditStmt } from "../lib/audit";
 import { cawanganDari, penyelaras } from "../lib/event";
-import { RalatHttp, badanJson, kueri, ralatSah, sahkan } from "../lib/http";
+import { RalatHttp, badanJson, kueri, ralatSah, sahkan, saizBadan } from "../lib/http";
 import { batchDijaga, penjaga, suka } from "../lib/inventori";
 import type { AppEnv, Ctx, Pengguna } from "../lib/jenis";
 import { iso } from "../lib/masa";
@@ -118,7 +118,7 @@ const skemaCatatan = z.string().max(500, { error: "Catatan terlalu panjang." }).
 
 /** Fail dihantar sebagai badan mentah (metadata dalam query) supaya distrim terus ke R2 tanpa parsing multipart. */
 function semakFail(c: Ctx, errors: Record<string, string[]>) {
-  const saiz = Number(c.req.header("content-length") ?? "0");
+  const saiz = saizBadan(c);
   const nama = (c.req.query("namaFail") ?? "").trim().slice(0, 250);
   if (!saiz || !c.req.raw.body || !nama) (errors.fail ??= []).push("Pilih fail templat.");
   else if (saiz > HAD_MB * 1024 * 1024) (errors.fail ??= []).push(`Fail melebihi ${HAD_MB} MB.`);

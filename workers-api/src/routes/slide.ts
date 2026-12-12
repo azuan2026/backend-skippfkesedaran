@@ -3,7 +3,7 @@ import { z } from "zod";
 import { kiniMs, sekarang, ulid } from "../lib/asas";
 import { auditStmt } from "../lib/audit";
 import { cawanganDari, syaratLihat } from "../lib/event";
-import { RalatHttp, badanJson, kueri, ralatSah, sahkan } from "../lib/http";
+import { RalatHttp, badanJson, kueri, ralatSah, sahkan, saizBadan } from "../lib/http";
 import { suka } from "../lib/inventori";
 import type { AppEnv, Ctx, Pengguna } from "../lib/jenis";
 import { iso, julat, mulaHariMyt, tambahHari } from "../lib/masa";
@@ -409,7 +409,7 @@ export const laluanSlide = new Hono<AppEnv>()
     const me = penggunaWajib(c);
     const j = await cariJob(c, c.req.param("id"), me);
     if (j.status !== "diproses") throw new RalatHttp(409, { error: "invalid_state", message: "Slide ini tidak sedang dijana." });
-    const saiz = Number(c.req.header("content-length") ?? "0");
+    const saiz = saizBadan(c);
     const bil = Number(c.req.header("x-bilangan-slide") ?? "0");
     if (!saiz || !c.req.raw.body) throw ralatSah({ fail: ["Tiada fail slide."] });
     if (saiz > HAD_PPTX) throw ralatSah({ fail: ["Fail slide melebihi 95 MB. Kurangkan video yang dibenam."] });
